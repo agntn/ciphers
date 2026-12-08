@@ -97,7 +97,7 @@ describe('OMP extension', () => {
         name: tool.name,
         label: tool.title,
         approval: 'read',
-        loadMode: 'essential',
+        loadMode: undefined,
       })),
     )
     for (const definition of ciphersTools) {

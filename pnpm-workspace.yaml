@@ -23,10 +23,10 @@ catalog:
 # One version per name for the library and docs/, which bundles the library from ../src.
 catalogs:
   deps:
-    '@agntn/compressions': 0.1.1
+    '@agntn/compressions': 0.2.1
     '@agntn/encodings': 0.2.0
-    '@agntn/hashes': 0.6.7
-    '@agntn/tools': 0.3.2
+    '@agntn/hashes': 0.8.0
+    '@agntn/tools': 0.4.2
     '@modelcontextprotocol/sdk': 1.32.2
     '@modelcontextprotocol/server': 2.4.0
     '@nuxtjs/mcp-toolkit': 0.24.4
@@ -38,7 +38,7 @@ catalogs:
     ufo: 1.6.4
     zod: 4.6.7
   dev:
-    '@agntn/ox': 0.1.0
+    '@agntn/ox': 0.2.0
     '@earendil-works/pi-coding-agent': latest
     '@earendil-works/pi-tui': latest
     '@iconify-json/lucide': 1.2.151

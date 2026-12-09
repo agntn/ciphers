@@ -1574,7 +1574,7 @@ export const textsAlignTool = defineCipherTool({
 export const keyRecoverTool = defineCipherTool({
   name: 'ciphers_key_recover',
   title: 'Recover Key',
-  description: `Search for the key of a Vigenère, Beaufort, variant Beaufort, monoalphabetic substitution, columnar transposition or homophonic substitution ciphertext, and rank the keys found by how much the text each one decodes to reads like the language: quadgrams for English, letter frequencies for Polish and Japanese romaji. Best first, each with its plaintext; the reply gives the fit plaintext and random letters score, so a wrong cipher shows as every key scoring near random.`,
+  description: `Search for the key of a Vigenère, Beaufort, variant Beaufort, monoalphabetic substitution, columnar transposition or homophonic substitution ciphertext, and rank the keys found by how much the text each one decodes to reads like the language: quadgrams for English, letter frequencies for Polish and Japanese romaji. Best first, each with its plaintext; the reply gives language and noise references, not a test of whether a candidate is correct. Short texts searched at long periods can fit the language even when the input is random.`,
   snippet:
     'Use ciphers_key_recover to find the key once ciphers_family_guess or ciphers_period_estimate has named the cipher.',
   guidelines: [

@@ -1154,6 +1154,33 @@ export function formatKeyRecovery(
 }
 
 /**
+ * What a candidate's fit can and cannot tell the reader.
+ * @param recovery - The recovery.
+ * @returns {string[]} Caveats appropriate to the search.
+ */
+function keyRecoveryCaveats(recovery: Readonly<CiphersModule.KeyRecovery>): string[] {
+  if (recovery.cipher === 'homophonic') return []
+  const periodic =
+    recovery.cipher === 'vigenere' ||
+    recovery.cipher === 'beaufort' ||
+    recovery.cipher === 'variant-beaufort'
+  const thin = periodic
+    ? recovery.candidates.flatMap(({ key }, index) =>
+        recovery.letters < key.length * 5 ? [index + 1] : [],
+      )
+    : []
+  const lines = [
+    'The random-letter reference is unsearched; a high fit alone does not confirm a key.',
+  ]
+  if (thin.length > 0) {
+    lines.push(
+      `Candidates ${thin.join(', ')} have fewer than five letters per key position on average. Their fits can look like plaintext even on random input.`,
+    )
+  }
+  return lines
+}
+
+/**
  * The reply of a key recovery: the scale, the keys best first, and the call that reads the text.
  *
  * @param recovery - The recovery.
@@ -1175,6 +1202,7 @@ function keyRecoveryReply(recovery: Readonly<CiphersModule.KeyRecovery>): string
       return `${index + 1}. key ${shown}, fit ${fit.toFixed(2)}: ${quotedPreview(text, length)}`
     }),
     '',
+    ...keyRecoveryCaveats(recovery),
     `Only the top ${homophonic ? 'key and text are' : 'text is'} whole, the others stop at ${BRUTE_PREVIEW_LENGTH} characters. ${next}`,
   ]
   return lines.join('\n')

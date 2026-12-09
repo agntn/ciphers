@@ -1751,6 +1751,20 @@ Co2B
       'Only the top text is whole, the others stop at 80 characters. ciphers_decode with cipher vigenere and the key reads the text.',
     )
 
+    expect(lines).not.toContainEqual(expect.stringContaining('fewer than five letters'))
+    const random = onlyText(
+      (
+        await recover({
+          text: 'HPYEDRATZMTJIRJWOXRISDCRLMAMMPZCMDWWAGEXTMKOPPKQXSUD',
+          cipher: 'vigenere',
+          limit: 3,
+        })
+      ).content,
+    )
+    expect(random).toContain('1. key EBLAKDEMZTPRPJVJWPO, fit -10.17:')
+    expect(random).toContain('The random-letter reference is unsearched')
+    expect(random).toContain('Candidates 1, 2, 3 have fewer than five letters per key position')
+
     expect(onlyText((await recover({ text: '', cipher: 'columnar' })).content)).toBe(
       'No Columnar key: 0 letters are too few to search.',
     )

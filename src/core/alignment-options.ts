@@ -1,5 +1,5 @@
-/** Where a text is cut: runs of letters, marks and digits, or anything between whitespace. */
-export const alignmentTokens = ['words', 'whitespace'] as const
+/** Which punctuation gets to stay inside a word. */
+export const alignmentTokens = ['words', 'whitespace', 'apostrophes', 'hyphens', 'joined'] as const
 
 export type AlignmentTokens = (typeof alignmentTokens)[number]
 

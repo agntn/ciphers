@@ -1526,7 +1526,7 @@ export const textsAlignTool = defineCipherTool({
       tokens: Type.Optional(
         Type.Enum(alignmentTokens, {
           description:
-            'Where the texts are cut: words for runs of letters, marks and digits (default), whitespace for anything between spaces',
+            "Use words for runs of letters, marks and digits (default), apostrophes to keep ' and ’ between letters, hyphens for -, joined for both, or whitespace to keep all punctuation.",
         }),
       ),
       compare: Type.Optional(

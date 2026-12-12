@@ -1954,6 +1954,15 @@ Co2B
       right: 'the fox the dog it SLEEPS soundly',
     }
 
+    const joined = await call({
+      left: "Don't re-cut.",
+      right: 'Don’t re-cut!',
+      tokens: 'joined',
+      compare: 'caseless',
+    })
+    expect(onlyText(joined.content)).toContain(
+      '2 tokens against 2, cut as joined and compared caseless: 1 equal, 1 replaced',
+    )
     expect(onlyText((await call({ ...texts, compare: 'caseless' })).content)).toBe(
       [
         '6 tokens against 7, cut as words and compared caseless: 5 equal, 1 replaced, 1 inserted, 0 deleted.',

@@ -113,6 +113,9 @@ const SIDES: readonly Side[] = ['left', 'right']
 const TOKEN_PATTERNS: Readonly<Record<AlignmentTokens, RegExp>> = {
   words: /[\p{L}\p{M}\p{N}]+/gu,
   whitespace: /\S+/gu,
+  apostrophes: /(?:[\p{L}\p{M}\p{N}]|(?<=\p{L}\p{M}*)['’](?=\p{L}))+/gu,
+  hyphens: /(?:[\p{L}\p{M}\p{N}]|(?<=\p{L}\p{M}*)-(?=\p{L}))+/gu,
+  joined: /(?:[\p{L}\p{M}\p{N}]|(?<=\p{L}\p{M}*)['’-](?=\p{L}))+/gu,
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { MAX_ALIGNMENT_PROBLEMS } from '../../src/core/alignment-options.ts'
+import { MAX_ALIGNMENT_PROBLEMS, alignmentTokens } from '../../src/core/alignment-options.ts'
 import {
   alignTexts,
   checkAlignment,
@@ -219,6 +219,43 @@ describe('alignTexts', () => {
     ])
   })
 
+  it.each([
+    ['apostrophes', 12],
+    ['joined', 11],
+  ] as const)('counts contractions without folding quotes under %s', (tokens, count) => {
+    const texts = {
+      left: "Old red box discarded 23 small bells dropped final parcel Don't wait.",
+      right: 'New crate discarded twenty-three tiny gongs last package Don’t go now',
+    }
+    const map = alignTexts(texts, { tokens, compare: 'caseless' })
+    expect(map.left.tokens).toHaveLength(12)
+    expect(map.right.tokens).toHaveLength(count)
+    expect(map.left.tokens[10]).toMatchObject({ raw: "Don't", normalized: "don't" })
+    expect(map.right.tokens[count - 3]).toMatchObject({ raw: 'Don’t', normalized: 'don’t' })
+    expect(checkAlignment(texts, map).valid).toBe(true)
+  })
+
+  it('joins only between letters and keeps original UTF-16 offsets', () => {
+    const texts = { left: "𐐀-é-t 'tis dogs' 1-2 x--y rock’n’roll", right: '' }
+    const { left } = alignTexts(texts, { tokens: 'joined' })
+    expect(left.tokens[0]).toMatchObject({ start: 0, end: 7, raw: '𐐀-é-t' })
+    expect(left.tokens.slice(1).map(({ raw }) => raw)).toEqual([
+      'tis',
+      'dogs',
+      '1',
+      '2',
+      'x',
+      'y',
+      'rock’n’roll',
+    ])
+  })
+
+  it('can keep a hyphen without keeping an apostrophe', () => {
+    const texts = { left: "Don't re-cut", right: '' }
+    const { left } = alignTexts(texts, { tokens: 'hyphens' })
+    expect(left.tokens.map(({ raw }) => raw)).toEqual(['Don', 't', 're-cut'])
+  })
+
   it('keeps punctuation out of words and inside whitespace tokens', () => {
     const texts = { left: 'Stop, thief!', right: 'Stop thief' }
     expect(rows(texts.left, texts.right)).toEqual([['equal', 0, 2, 0, 2]])
@@ -230,7 +267,7 @@ describe('alignTexts', () => {
   it.each(['', ' ', 'a', ' a  b,c ', '\uD83E lone \uDD8A', 'é́ ́x', '\u{1F98A}\u{1F98A}'])(
     'cuts %j into pieces that add up to it again',
     (text) => {
-      for (const tokens of ['words', 'whitespace'] as const) {
+      for (const tokens of alignmentTokens) {
         const { left } = alignTexts({ left: text, right: '' }, { tokens })
         const pieces = [...left.tokens, ...left.separators].sort((a, b) => a.start - b.start)
         expect(pieces.map(({ raw }) => raw).join('')).toBe(text)
@@ -273,7 +310,10 @@ describe('alignTexts', () => {
     [[{ left: 'a' }], 'Invalid option right=undefined: must be a string'],
     [[{ left: 7, right: 'a' }], 'Invalid option left=7: must be a string'],
     [[undefined], 'Invalid option left=undefined: must be a string'],
-    [[fox, { tokens: 'lines' }], 'Invalid option tokens=lines: must be one of words, whitespace'],
+    [
+      [fox, { tokens: 'lines' }],
+      'Invalid option tokens=lines: must be one of words, whitespace, apostrophes, hyphens, joined',
+    ],
     [
       [fox, { compare: 'fuzzy' }],
       'Invalid option compare=fuzzy: must be one of exact, canonical, caseless, unaccented',

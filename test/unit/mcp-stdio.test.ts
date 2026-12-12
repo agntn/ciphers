@@ -39,16 +39,23 @@ async function session(mode: Era, build: (typeof entries)[number]): Promise<Sess
     { name: 'ciphers-test', version: '1.0.0' },
     { versionNegotiation: { mode } },
   )
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: [build.entry, 'mcp'],
-      env: { ...process.env, ...build.env } as Record<string, string>,
-      stderr: 'ignore',
-    }),
-  )
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [build.entry, 'mcp'],
+    env: { ...process.env, ...build.env } as Record<string, string>,
+    stderr: 'ignore',
+  })
+  await client.connect(transport)
   try {
-    if (mode !== 'legacy') await (await client.listen({ toolsListChanged: true })).close()
+    if (mode !== 'legacy') {
+      await client.discover()
+      await transport.send({
+        jsonrpc: '2.0',
+        method: 'notifications/roots/list_changed',
+        params: {},
+      })
+      await (await client.listen({ toolsListChanged: true })).close()
+    }
     const { tools } = await client.listTools()
     return { version: client.getNegotiatedProtocolVersion(), names: tools.map((tool) => tool.name) }
   } finally {
@@ -58,7 +65,7 @@ async function session(mode: Era, build: (typeof entries)[number]): Promise<Sess
 
 describe('ciphers mcp over stdio', () => {
   it.each(entries.filter((build) => built || build.entry !== bin))(
-    'answers 2026 and 2025 clients alike, from $from',
+    'keeps 2026 subscriptions after an unversioned notification and serves 2025 clients from $from',
     async (build) => {
       const legacy = await session('legacy', build)
       const pinned = await session({ pin: '2026-07-28' }, build)

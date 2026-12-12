@@ -51,7 +51,8 @@ function servesSource(): boolean {
 async function serveSourceMcp(): Promise<void> {
   const module: unknown = await import(sourceMcp.href)
   if (!isMcpModule(module)) throw new TypeError('The MCP module has no createMcpServer')
-  const { serveStdio } = await import('@modelcontextprotocol/server/stdio')
+  /** A static import makes even `ciphers encode` load the MCP transport. */
+  const { serveStdio } = await import('@agntn/tools/stdio')
   serveStdio(() => module.createMcpServer())
 }
 

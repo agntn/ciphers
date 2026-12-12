@@ -18,16 +18,7 @@ type RegisteredTool = {
     result: Readonly<ToolResult>,
     options: Readonly<{ expanded?: boolean }>,
     theme: Readonly<Record<string, unknown>>,
-  ) => RenderedText
-}
-
-/** Stand-in for the host Text component, which records what it was given. */
-class RenderedText {
-  readonly text: string
-
-  constructor(text: string) {
-    this.text = text
-  }
+  ) => { render(width: number): string[] }
 }
 
 const tools = new Map<string, RegisteredTool>()
@@ -57,29 +48,32 @@ function renderText(
 ): string {
   const renderer = getTool(toolName).renderResult
   if (renderer === undefined) throw new Error(`Tool has no result renderer: ${toolName}`)
-  return renderer(result, options, styles).text
+  return renderer(result, options, styles).render(10_000).join('\n')
 }
 
 /** A theme that writes its styling calls into the output, with what the status line reads. */
 const theme = {
   fg: (color: string, text: string) => `${color}(${text})`,
-  styledSymbol: (symbol: string, color: string) => `${color}:${symbol}`,
-  format: { bracketLeft: '[', bracketRight: ']' },
-  sep: { dot: ' · ' },
+  symbols: {
+    symbol: (key: string) => {
+      if (key === 'format.bracketLeft') return '['
+      if (key === 'format.bracketRight') return ']'
+      return key
+    },
+  },
 }
 
 beforeAll(async () => {
   const api = {
     /* Compiled OMP validates the JSON Schema it is handed and emits it unchanged. */
     typebox: { Type: { Unsafe: (schema: unknown) => schema } },
-    pi: { Text: RenderedText },
     registerTool(tool: unknown) {
       if (!isRegisteredTool(tool)) throw new Error('Invalid tool registration')
       tools.set(tool.name, tool)
     },
   }
 
-  // SAFETY: the extension uses only typebox.Type, pi.Text, and registerTool; this test double implements all three runtime members.
+  /** SAFETY: OMP supplies the schema builder and registerTool, not a Text constructor. */
   await ciphersExtension(api as unknown as Parameters<typeof ciphersExtension>[0])
 })
 
@@ -446,9 +440,17 @@ describe('OMP extension', () => {
     }
 
     const info = await getTool('ciphers_info').execute('info', {})
-    expect(renderText('ciphers_info', info, {}, theme)).toBe(
-      'success:status.done accent(Cipher Info) accent([read])',
-    )
+    const rows = renderText('ciphers_info', info, {}, theme).split('\n')
+    expect(rows[0]).toBe('success(status.done) accent(Cipher Info) accent([read])')
+    expect(rows[1]).toBe(`toolOutput(${info.content[0]?.text.split('\n')[0]})`)
+  })
+
+  it('rewraps before painting and keeps blank lines and graphemes intact', () => {
+    const result = { content: [{ type: 'text', text: '日e\u0301A\n\n  ' }] }
+    const preview = getTool('ciphers_encode').renderResult?.(result, {}, {})
+    expect(preview?.render(1)).toEqual(['…', 'e\u0301', 'A', '', ' ', ' '])
+    expect(preview?.render(2)).toEqual(['日', 'e\u0301A', '', '  '])
+    expect(preview?.render(3)).toEqual(['日e\u0301', 'A', '', '  '])
   })
 
   it('renders the trailing spaces caesar carries over from its input', async () => {
@@ -460,9 +462,10 @@ describe('OMP extension', () => {
     })
 
     expect(result.content[0]?.text).toBe('DWWDFN DW GDZQ  ')
-    expect(tool.renderResult?.(result, { expanded: true }, theme)?.text).toBe(
-      'toolOutput(DWWDFN DW GDZQ  )',
-    )
+    expect(tool.renderResult?.(result, { expanded: true }, theme).render(8)).toEqual([
+      'toolOutput(DWWDFN D)',
+      'toolOutput(W GDZQ  )',
+    ])
   })
 
   it('brute-forces Caesar and analyzes frequencies', async () => {

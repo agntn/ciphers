@@ -735,7 +735,6 @@ try {
       omp.default,
       {
         typebox: { Type: { Unsafe: unsafe } },
-        pi: { Text: class {} },
       },
     ],
     ['pi', pi.default, {}],

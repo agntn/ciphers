@@ -26,7 +26,7 @@ catalogs:
     '@agntn/compressions': 0.1.1
     '@agntn/encodings': 0.2.0
     '@agntn/hashes': 0.6.7
-    '@agntn/tools': 0.3.2
+    '@agntn/tools': 0.4.2
     '@modelcontextprotocol/sdk': 1.32.2
     '@modelcontextprotocol/server': 2.4.0
     '@nuxtjs/mcp-toolkit': 0.24.4
@@ -35,6 +35,7 @@ catalogs:
     better-sqlite3: 12.11.1
     docus: 5.15.1
     nuxt: 4.6.4
+    string-width: 8.3.0
     ufo: 1.6.4
     zod: 4.6.7
   dev:

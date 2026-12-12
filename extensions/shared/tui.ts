@@ -1,22 +1,6 @@
 import { stripVTControlCharacters, toUSVString } from 'node:util'
 
 /**
- * Collapsed result previews shared by the Pi and OMP wrappers.
- *
- * Without a result renderer both harnesses hand the whole tool output to one
- * Text component, which wraps every line in full. Cipher output is the shape
- * that hurts: encode and decode return a single line as long as the input
- * allows, and Caesar brute force puts 24 more lines under one of them. The
- * collapsed view then wraps thousands of characters nobody reads before the
- * user expands anything.
- *
- * These renderers cut the preview to a fixed depth and width, count what they
- * left out, and hand back the full text once the row is expanded. Each wrapper
- * adapts its own renderer signature and calls in here, so both surfaces read
- * the same.
- */
-
-/**
  * The part of the harness theme these renderers touch. `fg` is optional: a
  * harness may hand a renderer a bare object, and unstyled output still has to
  * read correctly.
@@ -40,7 +24,7 @@ export interface RenderedToolResult {
   readonly content?: ReadonlyArray<unknown>
 }
 
-/** Lines the collapsed preview shows before it counts the rest. */
+/** Clip before wrapping. One line can fill the terminal, and Caesar brute force adds 24 more. */
 const COLLAPSED_BODY_LINES = 10
 
 /** Width one collapsed line gets before it is cut. */
@@ -93,18 +77,19 @@ function previewLine(line: string): string {
  * Materialize a bounded line prefix and count the rest.
  *
  * @param body - Multiline result text.
- * @param max - Maximum lines to retain.
+ * @param expanded - Keep the full text when the row is open.
  * @returns {object} Retained lines and the hidden count.
  */
-function takeLines(body: string, max: number): { lines: string[]; hidden: number } {
+function takeLines(body: string, expanded: boolean): { lines: string[]; hidden: number } {
   const lines: string[] = []
+  const format = expanded ? sanitize : previewLine
   let hidden = 0
   let cursor = 0
 
   while (cursor <= body.length) {
     const breakAt = body.indexOf('\n', cursor)
     const end = breakAt === -1 ? body.length : breakAt
-    if (lines.length < max) lines.push(body.slice(cursor, end))
+    if (expanded || lines.length < COLLAPSED_BODY_LINES) lines.push(format(body.slice(cursor, end)))
     else hidden++
     if (breakAt === -1) break
     cursor = breakAt + 1
@@ -128,6 +113,14 @@ function resultText(result: Readonly<RenderedToolResult>): string {
   return parts.join('\n')
 }
 
+export function toolResultLines(
+  result: Readonly<RenderedToolResult>,
+  options: Readonly<RenderOptions>,
+): { lines: string[]; hidden: number } {
+  const body = resultText(result)
+  return body ? takeLines(body, options.expanded === true) : { lines: [], hidden: 0 }
+}
+
 /**
  * Render a finished cipher result: a bounded preview while the row is
  * collapsed, the complete text once it is expanded.
@@ -142,22 +135,15 @@ export function renderToolResult(
   options: Readonly<RenderOptions>,
   theme: Readonly<OutputTheme>,
 ): string {
-  const body = resultText(result)
-  if (body.length === 0) return ''
-
-  const paint = (color: string, text: string) => (theme.fg ? theme.fg(color, text) : text)
-  const expanded = options.expanded === true
-  const { lines, hidden } = takeLines(
-    body,
-    expanded ? Number.POSITIVE_INFINITY : COLLAPSED_BODY_LINES,
-  )
-
-  const rendered = lines.map((line) =>
-    paint('toolOutput', expanded ? sanitize(line) : previewLine(line)),
-  )
-  if (hidden > 0) rendered.push(paint('muted', `… ${hidden} more lines`))
-
-  return rendered.join('\n')
+  const { lines, hidden } = toolResultLines(result, options)
+  if (theme.fg) {
+    for (const [index, line] of lines.entries()) lines[index] = theme.fg('toolOutput', line)
+  }
+  if (hidden > 0) {
+    const more = `… ${hidden} more lines`
+    lines.push(theme.fg ? theme.fg('muted', more) : more)
+  }
+  return lines.join('\n')
 }
 
 /** The tools whose output width the tool cannot bound, so both wrappers draw it as a preview. */

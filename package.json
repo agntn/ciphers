@@ -61,7 +61,8 @@
     "@agntn/encodings": "catalog:deps",
     "@agntn/hashes": "catalog:deps",
     "@agntn/tools": "catalog:deps",
-    "@modelcontextprotocol/server": "catalog:deps"
+    "@modelcontextprotocol/server": "catalog:deps",
+    "string-width": "catalog:deps"
   },
   "devDependencies": {
     "@agntn/ox": "catalog:dev",

@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url'
 
 import type { ExtensionAPI } from '@oh-my-pi/pi-coding-agent'
 import { registerOmpTools, type OmpRenderers } from '@agntn/tools/omp'
+import stringWidth from 'string-width'
 import type * as CiphersTools from '../../dist/tools.d.mts'
-import { PREVIEWED_TOOLS, renderToolResult } from '../shared/tui.ts'
+import { PREVIEWED_TOOLS, toolResultLines } from '../shared/tui.ts'
 
 const sourceModulePath = fileURLToPath(new URL('../../src/tools.ts', import.meta.url))
 
@@ -19,6 +20,50 @@ function loadTools(): Promise<typeof CiphersTools> {
   ) as Promise<typeof CiphersTools>
 }
 
+let graphemes: Intl.Segmenter | undefined
+
+function wrapLine(text: string, width: number): string[] {
+  if (stringWidth(text) <= width) return [text]
+  const rows: string[] = []
+  let row = ''
+  let used = 0
+  graphemes ??= new Intl.Segmenter()
+  for (const { segment } of graphemes.segment(text)) {
+    const cells = stringWidth(segment)
+    const size = cells > width ? 1 : cells
+    if (used + size > width) {
+      rows.push(row)
+      row = ''
+      used = 0
+    }
+    row += cells > width ? '…' : segment
+    used += size
+  }
+  rows.push(row)
+  return rows
+}
+
+const renderPreview: NonNullable<OmpRenderers['renderResult']> = (result, options, theme) => {
+  const { lines, hidden } = toolResultLines(result, options)
+  let cached: { width: number; rows: string[] } | undefined
+  return {
+    render(width) {
+      if (cached?.width === width) return cached.rows
+      const rows: string[] = []
+      const room = Math.max(1, width)
+      const append = (color: 'toolOutput' | 'muted', line: string) => {
+        for (const row of wrapLine(line, room)) {
+          rows.push(theme.fg ? theme.fg(color, row) : row)
+        }
+      }
+      for (const line of lines) append('toolOutput', line)
+      if (hidden > 0) append('muted', `… ${hidden} more lines`)
+      cached = { width, rows }
+      return rows
+    },
+  }
+}
+
 /**
  * Registers the cipher tools as OMP discoverable tools; the library loads on the first call.
  *
@@ -26,21 +71,14 @@ function loadTools(): Promise<typeof CiphersTools> {
  */
 export default async function ciphersExtension(omp: ExtensionAPI): Promise<void> {
   const { ciphersTools, callSummaries } = await loadTools()
-  /** The host injects its own TUI exports, so the tools render with the running `Text`. */
-  const { Text } = omp.pi
   const renderers = Object.fromEntries(
     ciphersTools.map((tool): [string, OmpRenderers] => [
       tool.name,
       {
         describeCall: callSummaries[tool.name],
-        ...(PREVIEWED_TOOLS.has(tool.name)
-          ? {
-              renderResult: (result, options, theme) =>
-                new Text(renderToolResult(result, options, theme), 0, 0),
-            }
-          : {}),
+        ...(PREVIEWED_TOOLS.has(tool.name) ? { renderResult: renderPreview } : {}),
       },
     ]),
   )
-  registerOmpTools(omp, ciphersTools, { Text, renderers })
+  registerOmpTools(omp, ciphersTools, { renderers })
 }

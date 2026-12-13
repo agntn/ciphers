@@ -2000,11 +2000,17 @@ Co2B
         '  delete   left 1-3 [2,5)  right 1-1 [1,1)  - "b a"',
         '',
         'Token ranges count from 0 and stop before the second number. [start,end) are UTF-16 offsets into each text.',
-        'A row marked ambiguous has a repeated word: another alignment with as many equal tokens pairs it otherwise.',
+        'Ambiguous means you can skip a pair in that row and still match just as many tokens.',
       ].join('\n'),
     )
     expect(onlyText((await call({ left: 'Stop, thief!', right: 'Stop thief' })).content)).toContain(
-      '\nEvery token matches, yet the texts differ: look at the whitespace and punctuation between them, which is never compared.',
+      '\nThe texts differ only outside the tokens. Check the separators, including both ends.',
+    )
+    const digits = await call({ left: 'A1B', right: 'A2B', tokens: 'letters' })
+    expect(onlyText(digits.content)).toContain('Letter mode skips digits too.')
+    const swap = await call({ left: 'AB', right: 'BA', tokens: 'letters' })
+    expect(onlyText(swap.content)).toContain(
+      'Ambiguous means you can skip a pair in that row and still match just as many tokens.',
     )
     expect(onlyText((await call({ left: 'a\u202Eb x', right: 'c' })).content)).toContain(
       '"a\\u202eb x" -> "c"',

@@ -1701,12 +1701,14 @@ function alignmentNotes(
   }
   if (rows.some((row) => row.ambiguous === true)) {
     notes.push(
-      'A row marked ambiguous has a repeated word: another alignment with as many equal tokens pairs it otherwise.',
+      'Ambiguous means you can skip a pair in that row and still match just as many tokens.',
     )
   }
   if (texts.left !== texts.right && rows.every((row) => row.exact === true)) {
     notes.push(
-      'Every token matches, yet the texts differ: look at the whitespace and punctuation between them, which is never compared.',
+      alignment.tokens === 'letters'
+        ? 'The texts differ outside the tokens. Letter mode skips digits too.'
+        : 'The texts differ only outside the tokens. Check the separators, including both ends.',
     )
   }
   return notes

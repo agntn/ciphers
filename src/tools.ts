@@ -1504,7 +1504,7 @@ export const textsAlignTool = defineCipherTool({
     'left is the earlier or reference text, right the other. Offsets go into each text as passed, so pass them exactly as copied.',
     'compare loosens what counts as a match: canonical ignores how accents are encoded, caseless also case, unaccented also the accents. A row with = matched only that way.',
     'To check rows of your own, pass rows with the same texts, tokens and compare: operation, then left and right as { from, to }.',
-    'Whitespace and punctuation between tokens are not compared. tokens whitespace keeps punctuation inside the tokens.',
+    'Only tokens count. Use letters to skip digits or whitespace to keep punctuation inside tokens.',
   ],
   effect: 'read',
   input: Type.Object(

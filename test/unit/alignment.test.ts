@@ -294,16 +294,53 @@ describe('alignTexts', () => {
     }
   })
 
-  it('refuses texts over the limit instead of aligning a part', () => {
-    const long = Array.from({ length: 2_000 }, (_, index) => `w${index % 7}`).join(' ')
-    expect(() => alignTexts({ left: long, right: long })).toThrow(
+  it('locates edits inside a single word without moving the surrounding letters', () => {
+    const texts = {
+      left: 'PLEASEREMAINSEATEDTHEARCHITECTWILLSEEYOUSOON',
+      right: 'PLEASEREMAINSEATEDARCHITECTSHALLSEEYOUSOON',
+    }
+    const map = alignTexts(texts, { tokens: 'letters' })
+    expect(
+      map.rows
+        .filter((row) => row.operation !== 'equal')
+        .map(({ operation, left, right }) => [
+          operation,
+          texts.left.slice(left.start, left.end),
+          texts.right.slice(right.start, right.end),
+        ]),
+    ).toEqual([
+      ['delete', 'THE', ''],
+      ['replace', 'WI', 'SHA'],
+    ])
+    expect(checkAlignment(texts, map).valid).toBe(true)
+  })
+
+  it('keeps marks with their letters and offsets in the original UTF-16 text', () => {
+    const texts = { left: 'É𐐀Z', right: '1e\u0301, 𐐨-z!' }
+    const map = alignTexts(texts, { tokens: 'letters', compare: 'caseless' })
+    expect(map.rows.map((row) => brief(row))).toEqual([['equal', 0, 3, 0, 3, 'compared']])
+    expect(map.right.tokens.map(({ start, end }) => texts.right.slice(start, end))).toEqual([
+      'e\u0301',
+      '𐐨',
+      'z',
+    ])
+    expect(checkAlignment(texts, map).valid).toBe(true)
+  })
+
+  it('aligns a long letter block and refuses oversized tables without truncation', () => {
+    const left = 'ABC'.repeat(513)
+    const right = 'Z'.repeat(2_944) + left
+    const map = alignTexts({ left, right }, { tokens: 'letters' })
+    expect(map.rows.map((row) => brief(row))).toEqual([
+      ['insert', 0, 0, 0, 2_944],
+      ['equal', 0, 1_539, 2_944, 4_483],
+    ])
+    const long = 'a'.repeat(3_000)
+    expect(() => alignTexts({ left: long, right: long }, { tokens: 'letters' })).toThrow(
       new CipherError(
-        'Too long to align: 2000 tokens against 2000 is 4004001 comparisons, over the 4000000 limit. Align one section at a time.',
+        'Too long to align: 3000 tokens against 3000 is 9006001 comparisons, over the 8000000 limit. Align one section at a time.',
       ),
     )
-    const fits = alignTexts({ left: long.slice(6), right: long })
-    expect(fits.rows.at(-1)?.left.to).toBe(1_998)
-    expect(fits.rows.at(-1)?.right.to).toBe(2_000)
   })
 
   it.each([
@@ -312,7 +349,7 @@ describe('alignTexts', () => {
     [[undefined], 'Invalid option left=undefined: must be a string'],
     [
       [fox, { tokens: 'lines' }],
-      'Invalid option tokens=lines: must be one of words, whitespace, apostrophes, hyphens, joined',
+      'Invalid option tokens=lines: must be one of words, whitespace, apostrophes, hyphens, joined, letters',
     ],
     [
       [fox, { compare: 'fuzzy' }],

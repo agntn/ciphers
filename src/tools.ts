@@ -1498,12 +1498,11 @@ function alignmentRangeArgument() {
 export const textsAlignTool = defineCipherTool({
   name: 'ciphers_texts_align',
   title: 'Align Texts',
-  description: `Align two versions of a text word by word and say what stayed, what changed, what was added and what was dropped. Each row names the tokens and the [start,end) UTF-16 span on both sides, so the place can be cut out of either text. Words pair up so that as many as possible match, and a repeated word that could pair another way is marked ambiguous. With rows, check a map you wrote or edited instead: gaps, overlaps, rows out of order, wrong token counts and false equalities are listed. Texts over ${MAX_ALIGNMENT_CELLS} token comparisons or ${MAX_ALIGNMENT_ROWS} rows are refused, never cut short.`,
-  snippet:
-    'Use ciphers_texts_align on two versions of a text to see which words changed and where.',
+  description: `Align two versions of a text by word or letter. Each row gives the change and the [start,end) UTF-16 span on both sides. Tokens pair up in order so as many as possible match. A match is ambiguous if another equally long alignment omits it. Alignment stops with an error above ${MAX_ALIGNMENT_CELLS} table cells or ${MAX_ALIGNMENT_ROWS} rows. With rows, check a map instead: gaps, overlaps, rows out of order, wrong token counts and false equalities are listed.`,
+  snippet: 'Use ciphers_texts_align to see which words or letters changed and where.',
   guidelines: [
     'left is the earlier or reference text, right the other. Offsets go into each text as passed, so pass them exactly as copied.',
-    'compare loosens what counts as the same word: canonical ignores how accents are encoded, caseless also case, unaccented also the accents. A row with = matched only that way.',
+    'compare loosens what counts as a match: canonical ignores how accents are encoded, caseless also case, unaccented also the accents. A row with = matched only that way.',
     'To check rows of your own, pass rows with the same texts, tokens and compare: operation, then left and right as { from, to }.',
     'Whitespace and punctuation between tokens are not compared. tokens whitespace keeps punctuation inside the tokens.',
   ],
@@ -1521,7 +1520,7 @@ export const textsAlignTool = defineCipherTool({
       tokens: Type.Optional(
         Type.Enum(alignmentTokens, {
           description:
-            "Use words for runs of letters, marks and digits (default), apostrophes to keep ' and ’ between letters, hyphens for -, joined for both, or whitespace to keep all punctuation.",
+            "Use words for runs of letters, marks and digits (default), apostrophes to keep ' and ’ between letters, hyphens for -, joined for both, or whitespace to keep all punctuation. letters takes each Unicode letter with its trailing marks and skips everything else.",
         }),
       ),
       compare: Type.Optional(
@@ -1559,7 +1558,7 @@ export const textsAlignTool = defineCipherTool({
   ),
   cli: {
     command: 'align',
-    description: 'Align two versions of a text word by word',
+    description: 'Align two versions of a text by word or letter',
     positional: ['left', 'right'],
     stdin: ['left', 'right'],
   },

@@ -112,6 +112,7 @@ const SIDES: readonly Side[] = ['left', 'right']
 /** One pattern per way of cutting. Read through `matchAll`, which copies it. */
 const TOKEN_PATTERNS: Readonly<Record<AlignmentTokens, RegExp>> = {
   words: /[\p{L}\p{M}\p{N}]+/gu,
+  letters: /\p{L}\p{M}*/gu,
   whitespace: /\S+/gu,
   apostrophes: /(?:[\p{L}\p{M}\p{N}]|(?<=\p{L}\p{M}*)['’](?=\p{L}))+/gu,
   hyphens: /(?:[\p{L}\p{M}\p{N}]|(?<=\p{L}\p{M}*)-(?=\p{L}))+/gu,
@@ -190,12 +191,14 @@ function rangeOf(
   return { from, to, start: tokens[from]?.start ?? anchor, end: tokens[to - 1]?.end ?? anchor }
 }
 
-/** The longest common run of tokens, counted from both ends so every pairing can be judged. */
+type Pair = [left: number, right: number, ambiguous: boolean]
+
+/** A longest common subsequence and the ties along its path. */
 class Pairing {
   readonly #left: readonly number[]
   readonly #right: readonly number[]
   readonly #width: number
-  /** Common tokens before each cell. */
+  /** Only the current prefix row matters on the way forward. */
   readonly #before: Uint16Array
   /** Common tokens from each cell on. */
   readonly #after: Uint16Array
@@ -205,23 +208,18 @@ class Pairing {
     this.#right = right
     this.#width = right.length + 1
     const cells = (left.length + 1) * this.#width
-    this.#before = new Uint16Array(cells)
+    this.#before = new Uint16Array(this.#width)
     this.#after = new Uint16Array(cells)
-    this.#countBefore()
     this.#countAfter()
   }
 
-  #countBefore(): void {
-    const width = this.#width
-    const table = this.#before
-    for (let i = 1; i <= this.#left.length; i += 1) {
-      for (let j = 1; j < width; j += 1) {
-        const cell = i * width + j
-        table[cell] =
-          this.#left[i - 1] === this.#right[j - 1]
-            ? table[cell - width - 1]! + 1
-            : Math.max(table[cell - width]!, table[cell - 1]!)
-      }
+  #advance(i: number): void {
+    const row = this.#before
+    let diagonal = 0
+    for (let j = 1; j < this.#width; j += 1) {
+      const above = row[j]!
+      row[j] = this.#left[i] === this.#right[j - 1] ? diagonal + 1 : Math.max(above, row[j - 1]!)
+      diagonal = above
     }
   }
 
@@ -240,25 +238,26 @@ class Pairing {
   }
 
   /**
-   * The right token each left token pairs with. On a tie the left token is dropped first.
+   * Drop the left token first on a tie.
    *
-   * @returns {number[]} One right index per left token, -1 for none.
+   * @yields {Pair} Matched indices and their ambiguity.
    */
-  partners(): number[] {
-    const partners = this.#left.map(() => -1)
+  *pairs(): Generator<Pair> {
     const width = this.#width
     let i = 0
     let j = 0
     while (i < this.#left.length && j < this.#right.length) {
       const cell = i * width + j
       if (this.#left[i] === this.#right[j]) {
-        partners[i] = j
-        i += 1
+        yield [i, j, !this.#settled(i, j)]
         j += 1
-      } else if (this.#after[cell + width]! >= this.#after[cell + 1]!) i += 1
-      else j += 1
+      } else if (this.#after[cell + width]! < this.#after[cell + 1]!) {
+        j += 1
+        continue
+      }
+      this.#advance(i)
+      i += 1
     }
-    return partners
   }
 
   /**
@@ -268,12 +267,12 @@ class Pairing {
    * @param j - Its partner.
    * @returns {boolean} False when the left token could pair elsewhere or go unpaired.
    */
-  settled(i: number, j: number): boolean {
+  #settled(i: number, j: number): boolean {
     const width = this.#width
     const best = this.#after[0]!
     const row = i * width
     for (let k = 0; k < width; k += 1) {
-      if (this.#before[row + k]! + this.#after[row + width + k]! === best) return false
+      if (this.#before[k]! + this.#after[row + width + k]! === best) return false
       if (k !== j && this.#pairs(i, k) === best) return false
     }
     return true
@@ -289,7 +288,7 @@ class Pairing {
   #pairs(i: number, k: number): number {
     if (this.#left[i] !== this.#right[k]) return -1
     const cell = i * this.#width + k
-    return this.#before[cell]! + 1 + this.#after[cell + this.#width + 1]!
+    return this.#before[k]! + 1 + this.#after[cell + this.#width + 1]!
   }
 }
 
@@ -429,13 +428,11 @@ export function alignTexts(
   const rows = new Rows(left.tokens, right.tokens)
   let i = 0
   let j = 0
-  for (const [index, partner] of pairing.partners().entries()) {
-    if (partner >= 0) {
-      rows.gap([i, index], [j, partner])
-      rows.equal([index, partner], !pairing.settled(index, partner))
-      i = index + 1
-      j = partner + 1
-    }
+  for (const [index, partner, ambiguous] of pairing.pairs()) {
+    rows.gap([i, index], [j, partner])
+    rows.equal([index, partner], ambiguous)
+    i = index + 1
+    j = partner + 1
   }
   rows.gap([i, left.tokens.length], [j, right.tokens.length])
   return { ...cut, rows: rows.rows }

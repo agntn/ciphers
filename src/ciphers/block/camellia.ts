@@ -393,7 +393,7 @@ const CAMELLIA: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit Camellia key)',
-  run: camelliaEcb,
+  run: (data, key, { operation }) => camelliaEcb(data, key, operation),
 }
 
 export class Camellia extends BlockCipher {

@@ -18,14 +18,14 @@ const SALSA20: BlockMode<NonceSettings> = {
   keyDigits: [32, 64],
   keyError: 'must be 32 or 64 hex digits (a 128 or 256-bit Salsa20 key)',
   settings: (options) =>
-    readNonceSettings(
-      options,
-      8,
-      SALSA_MAX_COUNTER,
-      'must be a whole number from 0 to 9007199254740991 (the block counter, kept below 2^53)',
-    ),
-  run: (data, key, _operation, settings) =>
-    salsa20Xor(data, key, fromHex(settings.nonce), settings.counter),
+    readNonceSettings(options, {
+      nonceBytes: 8,
+      maxCounter: SALSA_MAX_COUNTER,
+      counterRule:
+        'must be a whole number from 0 to 9007199254740991 (the block counter, kept below 2^53)',
+    }),
+  run: (data, key, { settings }) =>
+    salsa20Xor(data, key, { nonce: fromHex(settings.nonce), counter: settings.counter }),
 }
 
 export class Salsa20 extends Cipher {

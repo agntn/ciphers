@@ -47,19 +47,16 @@ function encodeAadLength(length: number): number[] {
  * zero-padded to whole blocks, cut to the tag length.
  *
  * @param encrypt - AES forward under the key.
- * @param nonce - 7 to 13 bytes.
- * @param aad - Associated data, possibly empty.
  * @param payload - The plaintext.
- * @param tagBytes - Tag length in bytes.
+ * @param options - The nonce, associated data and tag length in bytes.
  * @returns {Bytes} The tag before CTR masks it.
  */
 function cbcMac(
   encrypt: (block: Bytes) => Bytes,
-  nonce: Bytes,
-  aad: Bytes,
   payload: Bytes,
-  tagBytes: number,
+  options: Readonly<{ nonce: Bytes; aad: Bytes; tagBytes: number }>,
 ): Bytes {
+  const { nonce, aad, tagBytes } = options
   const q = 15 - nonce.length
   // §A.2.1: Adata flag, (t - 2) / 2 and q - 1 in the flags byte, then N and the payload length.
   const flags = (aad.length > 0 ? 0x40 : 0) | (((tagBytes - 2) / 2) << 3) | (q - 1)
@@ -85,20 +82,21 @@ function cbcMac(
  *
  * @param data - Plaintext to encrypt, or ciphertext with the tag at its end to decrypt.
  * @param key - 16, 24 or 32 key bytes.
- * @param operation - Which way to go.
- * @param nonce - 7 to 13 bytes, never used twice under one key.
- * @param aad - Associated data: authenticated, not encrypted, not part of the output.
- * @param tagLength - Tag length in bits.
+ * @param options - Direction, 7 to 13-byte nonce, associated data and tag length in bits.
+ *   Never reuse a nonce under one key. Associated data is authenticated but not encrypted.
  * @returns {number[]} Ciphertext and tag, or the plaintext.
  */
 export function aesCcm(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  nonce: Bytes,
-  aad: Bytes,
-  tagLength: CcmTagLength,
+  options: Readonly<{
+    operation: 'encrypt' | 'decrypt'
+    nonce: Bytes
+    aad: Bytes
+    tagLength: CcmTagLength
+  }>,
 ): number[] {
+  const { operation, nonce, aad, tagLength } = options
   const encrypt = aesBlock(key, 'encrypt')
   const tagBytes = tagLength / 8
   const q = 15 - nonce.length
@@ -120,11 +118,11 @@ export function aesCcm(
   // The payload has fewer than 256^q bytes, so its counter never carries out of the last q bytes
   // and the whole-block increment of CTR gives the same counter blocks as §A.3.
   if (operation === 'encrypt') {
-    const tag = cbcMac(encrypt, nonce, aad, data, tagBytes)
+    const tag = cbcMac(encrypt, data, { nonce, aad, tagBytes })
     return [...aesCtr(data, key, counter(1)), ...xorBytes(tag, tagMask)]
   }
   const plaintext = aesCtr(data.slice(0, payloadLength), key, counter(1))
-  const tag = cbcMac(encrypt, nonce, aad, plaintext, tagBytes)
+  const tag = cbcMac(encrypt, plaintext, { nonce, aad, tagBytes })
   const received = data.slice(payloadLength)
   const difference = tag.reduce((sum, byte, i) => sum | (byte ^ tagMask[i]! ^ received[i]!), 0)
   if (difference !== 0) {
@@ -139,13 +137,14 @@ type CcmSettings = { nonce: string; tagLength: CcmTagLength; aad: string }
 
 function readSettings(options: Readonly<CipherBaseOptions>): CcmSettings {
   if (options.nonce === undefined || options.nonce === '') throw new MissingOptionError('nonce')
-  const nonce = readHex(
-    options.nonce,
-    'nonce',
-    (digits) => digits >= 14 && digits <= 26,
-    'must be 14 to 26 hex digits (a 7 to 13-byte nonce)',
-  )
-  const aad = readHex(getOpt(options, 'aad', ''), 'aad', () => true, 'must be whole bytes of hex')
+  const nonce = readHex(options.nonce, 'nonce', {
+    fits: (digits) => digits >= 14 && digits <= 26,
+    rule: 'must be 14 to 26 hex digits (a 7 to 13-byte nonce)',
+  })
+  const aad = readHex(getOpt(options, 'aad', ''), 'aad', {
+    fits: () => true,
+    rule: 'must be whole bytes of hex',
+  })
   const tagLength = getOpt<unknown>(options, 'tagLength', 128)
   if (!CCM_TAG_LENGTHS.includes(tagLength as CcmTagLength)) {
     throw new InvalidOptionError(
@@ -166,15 +165,13 @@ const AES_CCM: BlockMode<CcmSettings> = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: readSettings,
-  run: (data, key, operation, settings) =>
-    aesCcm(
-      data,
-      key,
+  run: (data, key, { operation, settings }) =>
+    aesCcm(data, key, {
       operation,
-      fromHex(settings.nonce),
-      fromHex(settings.aad),
-      settings.tagLength,
-    ),
+      nonce: fromHex(settings.nonce),
+      aad: fromHex(settings.aad),
+      tagLength: settings.tagLength,
+    }),
 }
 
 export class AesCcm extends BlockCipher<CcmSettings> {

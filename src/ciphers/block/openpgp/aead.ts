@@ -9,19 +9,20 @@ const BLOCK_SIZE = 16
 /** Every OpenPGP AEAD mode ends a chunk and a session key in a 16-byte tag. */
 const TAG_LENGTH = 16
 
+interface OpenOptions {
+  readonly cipher: BlockFunction
+  readonly key: Bytes
+  readonly nonce: Bytes
+  readonly aad: Bytes
+}
+
 /** An AEAD mode of RFC 9580 §9.6, over any cipher with 16-byte blocks. */
 export interface AeadMode {
   readonly id: number
   readonly name: string
   readonly nonceLength: number
   /** The plaintext of `sealed`, ciphertext then tag, or nothing when the tag does not match. */
-  readonly open: (
-    cipher: BlockFunction,
-    key: Bytes,
-    nonce: Bytes,
-    aad: Bytes,
-    sealed: Bytes,
-  ) => number[] | undefined
+  readonly open: (sealed: Bytes, options: OpenOptions) => number[] | undefined
 }
 
 /**
@@ -75,20 +76,12 @@ function padLast(bytes: Bytes): number[] {
 /**
  * EAX of Bellare, Rogaway and Wagner, three tweaked OMACs and CTR from the nonce's MAC.
  *
- * @param cipher - The block cipher.
- * @param key - Its key.
- * @param nonce - 16 bytes in OpenPGP.
- * @param aad - The header the tag covers.
  * @param sealed - Ciphertext, then the tag.
+ * @param options - Block cipher, key, 16-byte nonce and authenticated header.
  * @returns {number[] | undefined} The plaintext, or nothing when the tag does not match.
  */
-function openEax(
-  cipher: BlockFunction,
-  key: Bytes,
-  nonce: Bytes,
-  aad: Bytes,
-  sealed: Bytes,
-): number[] | undefined {
+function openEax(sealed: Bytes, options: OpenOptions): number[] | undefined {
+  const { cipher, key, nonce, aad } = options
   const encrypt = cipher(key, 'encrypt')
   const omac = (tweak: number, data: Bytes) =>
     cmac(encrypt, [...Array.from({ length: BLOCK_SIZE - 1 }, () => 0), tweak, ...data])
@@ -96,7 +89,7 @@ function openEax(
   const counter = omac(0, nonce)
   const tag = xorBytes(xorBytes(counter, omac(1, aad)), omac(2, ciphertext))
   if (!sameTag(tag, sealed.slice(-TAG_LENGTH))) return undefined
-  return blockCtr(cipher, ciphertext, key, counter)
+  return blockCtr(cipher, ciphertext, { key, counter })
 }
 
 /** The reduction constant of GCM, `11100001` followed by 120 zero bits. */
@@ -163,46 +156,30 @@ function ghash(h: bigint, aad: Bytes, ciphertext: Bytes): number[] {
 /**
  * GCM with a 12-byte nonce, NIST SP 800-38D. Counter 1 masks the tag, the text starts at 2.
  *
- * @param cipher - The block cipher.
- * @param key - Its key.
- * @param nonce - 12 bytes.
- * @param aad - The header the tag covers.
  * @param sealed - Ciphertext, then the tag.
+ * @param options - Block cipher, key, 12-byte nonce and authenticated header.
  * @returns {number[] | undefined} The plaintext, or nothing when the tag does not match.
  */
-function openGcm(
-  cipher: BlockFunction,
-  key: Bytes,
-  nonce: Bytes,
-  aad: Bytes,
-  sealed: Bytes,
-): number[] | undefined {
+function openGcm(sealed: Bytes, options: OpenOptions): number[] | undefined {
+  const { cipher, key, nonce, aad } = options
   const encrypt = cipher(key, 'encrypt')
   const ciphertext = sealed.slice(0, -TAG_LENGTH)
   const h = toBigInt(encrypt(Array.from({ length: BLOCK_SIZE }, () => 0)))
   const tag = xorBytes(encrypt([...nonce, 0, 0, 0, 1]), ghash(h, aad, ciphertext))
   if (!sameTag(tag, sealed.slice(-TAG_LENGTH))) return undefined
-  return blockCtr(cipher, ciphertext, key, [...nonce, 0, 0, 0, 2])
+  return blockCtr(cipher, ciphertext, { key, counter: [...nonce, 0, 0, 0, 2] })
 }
 
 /**
  * OCB of RFC 7253 with a 128-bit tag, as `aes-ocb` runs it.
  *
- * @param cipher - The block cipher.
- * @param key - Its key.
- * @param nonce - 15 bytes in OpenPGP.
- * @param aad - The header the tag covers.
  * @param sealed - Ciphertext, then the tag.
+ * @param options - Block cipher, key, 15-byte nonce and authenticated header.
  * @returns {number[] | undefined} The plaintext, or nothing when the tag does not match.
  */
-function openOcb(
-  cipher: BlockFunction,
-  key: Bytes,
-  nonce: Bytes,
-  aad: Bytes,
-  sealed: Bytes,
-): number[] | undefined {
-  return blockOcb(cipher, sealed, key, 'decrypt', nonce, aad, 128)
+function openOcb(sealed: Bytes, options: OpenOptions): number[] | undefined {
+  const { cipher, key, nonce, aad } = options
+  return blockOcb(cipher, sealed, { key, operation: 'decrypt', nonce, aad, tagLength: 128 })
 }
 
 const AEAD_MODES: readonly AeadMode[] = [
@@ -229,22 +206,16 @@ export function aeadById(id: number | undefined): AeadMode {
  * Opens one sealed value with no chunks, as an encrypted session key is.
  *
  * @param mode - The AEAD mode.
- * @param cipher - The block cipher.
- * @param key - Its key.
- * @param nonce - The nonce.
- * @param aad - The header the tag covers.
  * @param sealed - Ciphertext and tag.
+ * @param options - Block cipher, key, nonce and authenticated header.
  * @returns {number[] | undefined} The plaintext, or nothing when it is too short or the tag fails.
  */
 export function openSealed(
   mode: AeadMode,
-  cipher: BlockFunction,
-  key: Bytes,
-  nonce: Bytes,
-  aad: Bytes,
   sealed: Bytes,
+  options: OpenOptions,
 ): number[] | undefined {
-  return sealed.length < TAG_LENGTH ? undefined : mode.open(cipher, key, nonce, aad, sealed)
+  return sealed.length < TAG_LENGTH ? undefined : mode.open(sealed, options)
 }
 
 /** Tag 20 v1 as GnuPG writes it, or SEIPD v2 of RFC 9580. */
@@ -341,23 +312,21 @@ export function openAeadData(data: AeadData, sessionKey: Bytes): number[] | unde
     const chunk = chunks.slice(at, at + step)
     const opened =
       chunk.length > TAG_LENGTH
-        ? data.mode.open(
-            data.cipher,
-            chunking.key,
-            chunking.nonce(index),
-            chunking.aad(index),
-            chunk,
-          )
+        ? data.mode.open(chunk, {
+            cipher: data.cipher,
+            key: chunking.key,
+            nonce: chunking.nonce(index),
+            aad: chunking.aad(index),
+          })
         : undefined
     if (!opened) return undefined
     for (const byte of opened) plain.push(byte)
   }
-  const final = data.mode.open(
-    data.cipher,
-    chunking.key,
-    chunking.nonce(index),
-    chunking.finalAad(index, plain.length),
-    data.sealed.slice(-TAG_LENGTH),
-  )
+  const final = data.mode.open(data.sealed.slice(-TAG_LENGTH), {
+    cipher: data.cipher,
+    key: chunking.key,
+    nonce: chunking.nonce(index),
+    aad: chunking.finalAad(index, plain.length),
+  })
   return final ? plain : undefined
 }

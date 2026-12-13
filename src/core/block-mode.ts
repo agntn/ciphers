@@ -47,8 +47,7 @@ export interface BlockMode<Settings extends BlockSettings = Readonly<Record<stri
   readonly run: (
     data: Bytes,
     key: Bytes,
-    operation: 'encrypt' | 'decrypt',
-    settings: Settings,
+    options: Readonly<{ operation: 'encrypt' | 'decrypt'; settings: Settings }>,
   ) => number[]
 }
 
@@ -111,8 +110,7 @@ export type EcbFunction = (data: Bytes, key: Bytes, operation: 'encrypt' | 'decr
 export type CbcFunction = (
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  iv: Bytes,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; iv: Bytes }>,
 ) => number[]
 
 /**
@@ -147,7 +145,7 @@ export type CbcFunction = (
   cipher: BlockFunction,
   blockSize: number,
 ): CbcFunction {
-  return (data, key, operation, iv) => {
+  return (data, key, { operation, iv }) => {
     const transform = cipher(key, operation)
     const output: number[] = []
     let previous = iv
@@ -193,16 +191,15 @@ export function readIv(options: Readonly<CipherBaseOptions>, blockSize: number):
  *
  * @param value - The option as passed.
  * @param name - Option name for the error.
- * @param fits - Whether a length in hex digits is accepted.
- * @param rule - Why another length is refused.
+ * @param options - The length check in hex digits and its error message.
  * @returns {string} The value as lowercase hex.
  */
 export function readHex(
   value: unknown,
   name: string,
-  fits: (digits: number) => boolean,
-  rule: string,
+  options: Readonly<{ fits: (digits: number) => boolean; rule: string }>,
 ): string {
+  const { fits, rule } = options
   if (typeof value !== 'string') throw new InvalidOptionError(name, value, 'must be a string')
   const hex = value.replaceAll(/\s/g, '').toLowerCase()
   if (!/^[0-9a-f]*$/.test(hex) || hex.length % 2 !== 0 || !fits(hex.length)) {
@@ -355,16 +352,15 @@ function readCiphertext(cipher: BlockShape, text: string): Bytes {
  *
  * @param cipher - The mode, if the cipher has one.
  * @param key - The key as lowercase hex.
- * @param bytes - What the plain side was.
- * @param settings - What the mode read besides the key.
+ * @param options - The plain byte format and what the mode read besides the key.
  * @returns {Record<string, unknown>} The result options.
  */
 function resultOptions(
   cipher: Pick<BlockMode, 'mode'>,
   key: string,
-  bytes: PlainBytes,
-  settings: BlockSettings,
+  options: Readonly<{ bytes: PlainBytes; settings: BlockSettings }>,
 ): Record<string, unknown> {
+  const { bytes, settings } = options
   return {
     key,
     ...(cipher.mode && { mode: cipher.mode }),
@@ -395,10 +391,10 @@ export function encodeBlocks<Settings extends BlockSettings>(
     const data = readPlaintext(cipher.name, text, bytes)
     const plaintext = cipher.padding === false ? data : pad(data, cipher.blockSize)
     return {
-      text: toHex(cipher.run(plaintext, key.bytes, 'encrypt', settings)),
+      text: toHex(cipher.run(plaintext, key.bytes, { operation: 'encrypt', settings })),
       cipher: cipher.name,
       operation: 'encode',
-      options: resultOptions(cipher, key.hex, bytes, settings),
+      options: resultOptions(cipher, key.hex, { bytes, settings }),
     }
   } catch (e) {
     throw normalizeError(e, cipher.name)
@@ -425,13 +421,13 @@ export function decodeBlocks<Settings extends BlockSettings>(
     const settings = cipher.settings?.(options) ?? ({} as Settings)
     const bytes = readBytes(options)
     const ciphertext = readCiphertext(cipher, text)
-    const decrypted = cipher.run(ciphertext, key.bytes, 'decrypt', settings)
+    const decrypted = cipher.run(ciphertext, key.bytes, { operation: 'decrypt', settings })
     const plaintext = cipher.padding === false ? decrypted : unpad(cipher, decrypted)
     return {
       text: writePlaintext(cipher.name, plaintext, bytes),
       cipher: cipher.name,
       operation: 'decode',
-      options: resultOptions(cipher, key.hex, bytes, settings),
+      options: resultOptions(cipher, key.hex, { bytes, settings }),
     }
   } catch (e) {
     throw normalizeError(e, cipher.name)

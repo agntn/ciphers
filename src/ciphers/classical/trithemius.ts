@@ -6,8 +6,7 @@ import { processBaseOptions } from '../../core/utils.ts'
 function transform(
   text: string,
   decrypt: boolean,
-  preserveCase: boolean,
-  stripNonAlpha: boolean,
+  { preserveCase, stripNonAlpha }: Readonly<{ preserveCase: boolean; stripNonAlpha: boolean }>,
 ): string {
   const input = stripNonAlpha ? text.replaceAll(/[^A-Za-z]/g, '') : text
   let position = 0
@@ -46,12 +45,12 @@ export class Trithemius extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { preserveCase, stripNonAlpha } = processBaseOptions(options ?? {})
+      const resolved = processBaseOptions(options ?? {})
       return {
-        text: transform(text, false, preserveCase, stripNonAlpha),
+        text: transform(text, false, resolved),
         cipher: 'trithemius',
         operation: 'encode',
-        options: { preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (error) {
       throw normalizeError(error, 'trithemius')
@@ -60,12 +59,12 @@ export class Trithemius extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { preserveCase, stripNonAlpha } = processBaseOptions(options ?? {})
+      const resolved = processBaseOptions(options ?? {})
       return {
-        text: transform(text, true, preserveCase, stripNonAlpha),
+        text: transform(text, true, resolved),
         cipher: 'trithemius',
         operation: 'decode',
-        options: { preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (error) {
       throw normalizeError(error, 'trithemius')

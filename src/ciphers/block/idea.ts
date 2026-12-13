@@ -141,7 +141,7 @@ const IDEA: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32],
   keyError: 'must be 32 hex digits (a 128-bit IDEA key)',
-  run: ideaEcb,
+  run: (data, key, { operation }) => ideaEcb(data, key, operation),
 }
 
 export class Idea extends BlockCipher {

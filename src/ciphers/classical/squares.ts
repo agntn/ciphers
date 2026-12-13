@@ -74,17 +74,16 @@ export function keyword(options: Readonly<CipherBaseOptions>, name: 'key' | 'sec
  *
  * @param text - Plaintext or ciphertext.
  * @param operation - Only `encode` pads.
- * @param omit - The letter the squares leave out.
- * @param cipher - Name for the error.
+ * @param options - The omitted letter and cipher name for errors.
  * @returns {string[]} Pairs of letters from the 25-letter alphabet.
  * @throws {CipherError} On ciphertext with an odd number of letters.
  */
 export function pairs(
   text: string,
   operation: 'encode' | 'decode',
-  omit: Omitted,
-  cipher: string,
+  options: Readonly<{ omit: Omitted; cipher: string }>,
 ): string[] {
+  const { omit, cipher } = options
   let letters = fold(upperCase(text).replaceAll(/[^A-Z]/g, ''), omit)
   if (letters.length % 2 !== 0) {
     if (operation === 'decode') {

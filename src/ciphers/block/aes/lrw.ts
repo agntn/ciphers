@@ -40,16 +40,15 @@ function multiply(a: bigint, b: bigint): bigint {
  *
  * @param data - Whole 16-byte blocks to transform.
  * @param key - An AES key of 16, 24 or 32 bytes followed by the 16-byte tweak key K2.
- * @param operation - Encrypt or decrypt.
- * @param first - Index of the first block; later blocks count up from it, wrapping at 2^128.
+ * @param options - Direction and first block index. Later blocks count up from it, wrapping at 2^128.
  * @returns {number[]} The transformed blocks.
  */
 export function aesLrw(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  first: bigint,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; first: bigint }>,
 ): number[] {
+  const { operation, first } = options
   const tweakKey = toBigInt(key.slice(-BLOCK_SIZE))
   const masks: number[] = []
   for (let i = 0; i < data.length / BLOCK_SIZE; i++) {
@@ -78,8 +77,8 @@ const AES_LRW: BlockMode = {
   keyError:
     'must be 64, 80 or 96 hex digits (an AES-128, AES-192 or AES-256 key, then 32 for the tweak key)',
   settings: readTweak,
-  run: (data, key, operation, settings) =>
-    aesLrw(data, key, operation, BigInt(`0x${settings.tweak}`)),
+  run: (data, key, { operation, settings }) =>
+    aesLrw(data, key, { operation, first: BigInt(`0x${settings.tweak}`) }),
 }
 
 export class AesLrw extends BlockCipher {

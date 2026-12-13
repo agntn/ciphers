@@ -406,11 +406,12 @@ function rotl(value: number, n: number): number {
  *
  * @param round - Round number from 0.
  * @param d - The right half.
- * @param km - The masking key.
- * @param kr - The rotation key, of which five bits count.
+ * @param k - The masking keys followed by the rotation keys.
  * @returns {number} The value XORed into the left half.
  */
-function f(round: number, d: number, km: number, kr: number): number {
+function f(round: number, d: number, k: readonly number[]): number {
+  const km = k[round]!
+  const kr = k[16 + round]!
   const type = round % 3
   const masked = type === 0 ? km + d : type === 1 ? km ^ d : km - d
   const i = rotl(masked >>> 0, kr & 31)
@@ -436,7 +437,7 @@ export function cast5Block(key: Bytes, operation: 'encrypt' | 'decrypt'): (block
   return (block) => {
     let [left, right] = [readWord(block, 0), readWord(block, 4)]
     for (const round of order) {
-      ;[left, right] = [right, (left ^ f(round, right, k[round]!, k[16 + round]!)) >>> 0]
+      ;[left, right] = [right, (left ^ f(round, right, k)) >>> 0]
     }
     return [right, left].flatMap((word) => [
       word >>> 24,
@@ -457,7 +458,7 @@ const CAST5: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: /* @__PURE__ */ Array.from({ length: 12 }, (_, i) => 10 + 2 * i),
   keyError: 'must be an even number of hex digits from 10 to 32 (a 40 to 128-bit CAST5 key)',
-  run: cast5Ecb,
+  run: (data, key, { operation }) => cast5Ecb(data, key, operation),
 }
 
 export class Cast5 extends BlockCipher {

@@ -14,7 +14,7 @@ const DES: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [16],
   keyError: 'must be 16 hex digits (a 64-bit DES key, 56 bits without parity)',
-  run: desEcb,
+  run: (data, key, { operation }) => desEcb(data, key, operation),
 }
 
 export class Des extends BlockCipher {

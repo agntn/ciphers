@@ -186,7 +186,7 @@ const SERPENT: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit Serpent key)',
-  run: serpentEcb,
+  run: (data, key, { operation }) => serpentEcb(data, key, operation),
 }
 
 export class Serpent extends BlockCipher {

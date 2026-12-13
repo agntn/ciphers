@@ -160,11 +160,14 @@ function tryKey(body: Bytes, stream: Bytes, keyBytes: number): ProbeReading | un
   const iv = stream.slice(keyBytes, keyBytes + BLOCK_SIZE)
   const previous = body.length > BLOCK_SIZE ? body.slice(-2 * BLOCK_SIZE, -BLOCK_SIZE) : iv
   const padLength = paddingLength(
-    aesCbc(body.slice(-BLOCK_SIZE), key, 'decrypt', previous),
+    aesCbc(body.slice(-BLOCK_SIZE), key, { operation: 'decrypt', iv: previous }),
     BLOCK_SIZE,
   )
   if (padLength === undefined) return undefined
-  return { padLength, ...readPlaintext(aesCbc(body, key, 'decrypt', iv).slice(0, -padLength)) }
+  return {
+    padLength,
+    ...readPlaintext(aesCbc(body, key, { operation: 'decrypt', iv }).slice(0, -padLength)),
+  }
 }
 
 /**
@@ -188,7 +191,7 @@ export function probePassphrase(
     const length = Math.max(...settings.keyLengths) / 8 + BLOCK_SIZE
     const hits = settings.digests.flatMap((digest) =>
       settings.iterations.flatMap((iterations) => {
-        const stream = deriveKeyStream(passphrase, salt, { digest, iterations }, length)
+        const stream = deriveKeyStream(passphrase, salt, { digest, iterations, length })
         return settings.keyLengths.flatMap((keyLength) => {
           const hit = tryKey(body, stream, keyLength / 8)
           return hit === undefined ? [] : [{ digest, keyLength, iterations, ...hit }]

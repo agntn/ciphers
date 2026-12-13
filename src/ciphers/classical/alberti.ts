@@ -10,12 +10,14 @@ function isAsciiLetter(character: string): boolean {
   return (point >= 65 && point <= 90) || (point >= 97 && point <= 122)
 }
 
-function parseOptions(options: Readonly<CipherBaseOptions>): {
+type AlbertiOptions = Readonly<{
   key: string
   period: number
   preserveCase: boolean
   stripNonAlpha: boolean
-} {
+}>
+
+function parseOptions(options: Readonly<CipherBaseOptions>): AlbertiOptions {
   const rawKey = getOpt<string | undefined>(options, 'key', undefined)
   if (rawKey === undefined || rawKey === '') throw new MissingOptionError('key')
   if (typeof rawKey !== 'string' || !/^[A-Za-z]+$/.test(rawKey)) {
@@ -34,11 +36,8 @@ function parseOptions(options: Readonly<CipherBaseOptions>): {
 
 function transform(
   text: string,
-  key: string,
-  period: number,
   decrypt: boolean,
-  preserveCase: boolean,
-  stripNonAlpha: boolean,
+  { key, period, preserveCase, stripNonAlpha }: AlbertiOptions,
 ): string {
   const innerDisk =
     key + Array.from(ALPHABET, (letter) => (key.includes(letter) ? '' : letter)).join('')
@@ -105,12 +104,12 @@ export class Alberti extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { key, period, preserveCase, stripNonAlpha } = parseOptions(options ?? {})
+      const resolved = parseOptions(options ?? {})
       return {
-        text: transform(text, key, period, false, preserveCase, stripNonAlpha),
+        text: transform(text, false, resolved),
         cipher: 'alberti',
         operation: 'encode',
-        options: { key, period, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (error) {
       throw normalizeError(error, 'alberti')
@@ -119,12 +118,12 @@ export class Alberti extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { key, period, preserveCase, stripNonAlpha } = parseOptions(options ?? {})
+      const resolved = parseOptions(options ?? {})
       return {
-        text: transform(text, key, period, true, preserveCase, stripNonAlpha),
+        text: transform(text, true, resolved),
         cipher: 'alberti',
         operation: 'decode',
-        options: { key, period, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (error) {
       throw normalizeError(error, 'alberti')

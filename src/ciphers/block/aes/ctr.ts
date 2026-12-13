@@ -40,7 +40,7 @@ function increment(block: Bytes): number[] {
  * @returns {number[]} As many bytes as came in.
  */
 export function aesCtr(data: Bytes, key: Bytes, counter: Bytes): number[] {
-  return blockCtr(aesBlock, data, key, counter)
+  return blockCtr(aesBlock, data, { key, counter })
 }
 
 /**
@@ -48,11 +48,15 @@ export function aesCtr(data: Bytes, key: Bytes, counter: Bytes): number[] {
  *
  * @param cipher - The block cipher.
  * @param data - Any number of bytes.
- * @param key - A key `cipher` takes.
- * @param counter - The 16-byte initial counter block.
+ * @param options - A key `cipher` takes and the 16-byte initial counter block.
  * @returns {number[]} As many bytes as came in.
  */
-export function blockCtr(cipher: BlockFunction, data: Bytes, key: Bytes, counter: Bytes): number[] {
+export function blockCtr(
+  cipher: BlockFunction,
+  data: Bytes,
+  options: Readonly<{ key: Bytes; counter: Bytes }>,
+): number[] {
+  const { key, counter } = options
   const encrypt = cipher(key, 'encrypt')
   const output: number[] = []
   let block: Bytes = counter
@@ -73,7 +77,7 @@ const AES_CTR: BlockMode = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: (options) => ({ iv: readIv(options, BLOCK_SIZE) }),
-  run: (data, key, _operation, settings) => aesCtr(data, key, fromHex(settings.iv!)),
+  run: (data, key, { settings }) => aesCtr(data, key, fromHex(settings.iv!)),
 }
 
 export class AesCtr extends BlockCipher {

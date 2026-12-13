@@ -489,19 +489,16 @@ export function formatFrequencyAnalysis(
  * Rank key lengths for a model. The error class comes from `library`: the tarball has no errors.ts.
  *
  * @param library - The loaded cipher library.
- * @param text - Vigenère ciphertext.
- * @param language - Language the plaintext should read in; English by default.
- * @param maxPeriod - Longest key length to try, 2 to `MAX_PERIOD`; 20 by default.
+ * @param params - Ciphertext, language and longest key to try. Defaults to English and 20 letters.
  * @returns {CipherToolResult} The ranked lengths and the Kasiski factors.
  * @throws {InvalidOptionError} When `maxPeriod` is above `MAX_PERIOD`.
  */
 export function formatPeriodEstimate(
   /* oxlint-disable-next-line typescript/prefer-readonly-parameter-types */
   library: Readonly<Pick<typeof CiphersModule, 'estimatePeriod' | 'InvalidOptionError'>>,
-  text: string,
-  language?: 'en' | 'pl' | 'ja',
-  maxPeriod?: number,
+  params: Readonly<{ text: string; lang?: 'en' | 'pl' | 'ja'; maxPeriod?: number }>,
 ): CipherToolResult {
+  const { text, lang: language, maxPeriod } = params
   if (maxPeriod !== undefined && maxPeriod > MAX_PERIOD) {
     throw new library.InvalidOptionError('maxPeriod', maxPeriod, `must be at most ${MAX_PERIOD}`)
   }
@@ -705,19 +702,16 @@ function probeHitLine(hit: Readonly<CiphersModule.PassphraseProbeHit>): string {
  * Probe a `Salted__` blob for a model, with the error class from `library`.
  *
  * @param library - The loaded cipher library.
- * @param text - Base64 starting `U2FsdGVkX1`.
- * @param passphrase - The passphrase to try.
- * @param grid - Digests, key lengths and iteration counts; each defaults as `probePassphrase` says.
+ * @param params - The `Salted__` blob in base64, the passphrase and the settings to try.
  * @returns {CipherToolResult} The hits, most printable first, against the count expected by chance.
  * @throws {InvalidOptionError} When a list is longer than `PROBE_LIST_LIMITS` allows.
  */
 export function formatPassphraseProbe(
   /* oxlint-disable-next-line typescript/prefer-readonly-parameter-types */
   library: Readonly<Pick<typeof CiphersModule, 'probePassphrase' | 'InvalidOptionError'>>,
-  text: string,
-  passphrase: string,
-  grid: Readonly<CiphersModule.PassphraseProbeGrid> = {},
+  params: Readonly<{ text: string; key: string } & CiphersModule.PassphraseProbeGrid>,
 ): CipherToolResult {
+  const { text, key: passphrase, ...grid } = params
   for (const [name, limit] of Object.entries(PROBE_LIST_LIMITS)) {
     const list = grid[name as keyof typeof PROBE_LIST_LIMITS]
     if (list !== undefined && list.length > limit) {
@@ -826,15 +820,10 @@ function cribBoundError(params: Readonly<CribToolParams>): BrokenBound | undefin
  * @param library - The loaded cipher library.
  * @param drag - The drag's result.
  * @param crib - The crib as given.
- * @param count - How many ciphertexts there are.
  * @returns {string[]} The header, the places and a note on what was left out.
  */
-function cribPlaceLines(
-  library: CribShow,
-  drag: CribDragResult,
-  crib: string,
-  count: number,
-): string[] {
+function cribPlaceLines(library: CribShow, drag: CribDragResult, crib: string): string[] {
+  const count = drag.plaintexts.length
   const shown = library.showCribBytes([...new TextEncoder().encode(crib)])
   if (drag.total === 0) {
     return [
@@ -909,10 +898,7 @@ export function formatCribDrag(
     ...(params.lang === undefined ? {} : { language: params.lang }),
     ...(params.limit === undefined ? {} : { limit: params.limit }),
   })
-  const lines =
-    params.crib === undefined
-      ? []
-      : [...cribPlaceLines(library, drag, params.crib, params.ciphertexts.length), '']
+  const lines = params.crib === undefined ? [] : [...cribPlaceLines(library, drag, params.crib), '']
   lines.push(...cribKnownLines(library, drag))
   return { content: [{ type: 'text', text: lines.join('\n') }] }
 }

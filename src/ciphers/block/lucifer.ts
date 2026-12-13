@@ -78,7 +78,7 @@ const LUCIFER: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32],
   keyError: 'must be 32 hex digits (a 128-bit Lucifer key)',
-  run: luciferEcb,
+  run: (data, key, { operation }) => luciferEcb(data, key, operation),
 }
 
 export class Lucifer extends BlockCipher {

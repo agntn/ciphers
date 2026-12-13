@@ -41,18 +41,15 @@ function shiftInBit(block: Bytes, bit: number): number[] {
  *
  * @param data - Any number of bytes.
  * @param key - 16, 24 or 32 key bytes.
- * @param operation - Encrypt or decrypt.
- * @param iv - The 16-byte initialization vector.
- * @param segment - Bits per step: 1, 8 or 128.
+ * @param options - Direction, 16-byte IV and bits per step: 1, 8 or 128.
  * @returns {number[]} As many bytes as came in.
  */
 export function aesCfb(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  iv: Bytes,
-  segment: CfbSegment,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; iv: Bytes; segment: CfbSegment }>,
 ): number[] {
+  const { operation, iv, segment } = options
   const encrypt = aesBlock(key, 'encrypt')
   const output: number[] = []
   let register: Bytes = iv
@@ -99,8 +96,8 @@ const AES_CFB: BlockMode<CfbSettings> = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: readSettings,
-  run: (data, key, operation, settings) =>
-    aesCfb(data, key, operation, fromHex(settings.iv), settings.segment),
+  run: (data, key, { operation, settings }) =>
+    aesCfb(data, key, { operation, iv: fromHex(settings.iv), segment: settings.segment }),
 }
 
 export class AesCfb extends BlockCipher<CfbSettings> {

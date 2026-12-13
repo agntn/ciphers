@@ -99,19 +99,13 @@ function mirrored(path: RoutePath, flip: boolean): RoutePath {
  * Text indexes in path order. A lone row wider than the text walks like one exactly as wide.
  *
  * @param length - Number of cells the text fills.
- * @param wanted - Grid width as asked.
- * @param corner - Corner the path starts from.
- * @param path - The path.
+ * @param route - Grid width, starting corner and path.
  * @returns {number[]} Indexes into the text, in path order.
  */
-function routeOrder(
-  length: number,
-  wanted: number,
-  corner: RouteCorner,
-  path: RoutePath,
-): number[] {
+function routeOrder(length: number, route: RouteOptions): number[] {
   if (length === 0) return []
-  const width = Math.min(wanted, length)
+  const { corner, path } = route
+  const width = Math.min(route.width, length)
   const rows = Math.ceil(length / width)
   const right = corner.endsWith('right')
   const bottom = corner.startsWith('bottom')
@@ -123,13 +117,15 @@ function routeOrder(
   return order
 }
 
-function validate(opts: Readonly<CipherBaseOptions>): {
+type RouteOptions = Readonly<{
   width: number
   corner: RouteCorner
   path: RoutePath
   preserveCase: boolean
   stripNonAlpha: boolean
-} {
+}>
+
+function validate(opts: Readonly<CipherBaseOptions>): RouteOptions {
   const width = getOpt<number | undefined>(opts, 'width', undefined)
   if (width === undefined) throw new MissingOptionError('width')
   if (!Number.isInteger(width) || width < 2)
@@ -205,17 +201,17 @@ export class Route extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { width, corner, path, ...base } = validate(options ?? {})
-      const chars = cells(text, base)
+      const resolved = validate(options ?? {})
+      const chars = cells(text, resolved)
       const grid = Array.from({ length: chars.length }, () => '')
-      routeOrder(chars.length, width, corner, path).forEach((index, i) => {
+      routeOrder(chars.length, resolved).forEach((index, i) => {
         grid[index] = chars[i]!
       })
       return {
         text: grid.join(''),
         cipher: 'route',
         operation: 'encode',
-        options: { width, corner, path, ...base },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'route')
@@ -224,15 +220,15 @@ export class Route extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { width, corner, path, ...base } = validate(options ?? {})
-      const chars = cells(text, base)
+      const resolved = validate(options ?? {})
+      const chars = cells(text, resolved)
       return {
-        text: routeOrder(chars.length, width, corner, path)
+        text: routeOrder(chars.length, resolved)
           .map((index) => chars[index]!)
           .join(''),
         cipher: 'route',
         operation: 'decode',
-        options: { width, corner, path, ...base },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'route')

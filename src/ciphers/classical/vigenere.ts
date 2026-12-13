@@ -5,10 +5,8 @@ import { MissingOptionError, InvalidOptionError, normalizeError } from '../../co
 
 function vigenereProcess(
   text: string,
-  key: string,
   decrypt: boolean,
-  preserveCase: boolean,
-  stripNonAlpha: boolean,
+  { key, preserveCase, stripNonAlpha }: VigenereOptions,
 ): string {
   let input = text
   if (stripNonAlpha) input = input.replaceAll(/[^A-Za-z]/g, '')
@@ -31,11 +29,13 @@ function vigenereProcess(
   }).join('')
 }
 
-function validate(opts: Readonly<CipherBaseOptions>): {
+type VigenereOptions = Readonly<{
   key: string
   preserveCase: boolean
   stripNonAlpha: boolean
-} {
+}>
+
+function validate(opts: Readonly<CipherBaseOptions>): VigenereOptions {
   const key = getOpt<string | undefined>(opts, 'key', undefined)
   if (!key) throw new MissingOptionError('key')
   const base = processBaseOptions(opts)
@@ -70,12 +70,12 @@ export class Vigenere extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { key, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: vigenereProcess(text, key, false, preserveCase, stripNonAlpha),
+        text: vigenereProcess(text, false, resolved),
         cipher: 'vigenere',
         operation: 'encode',
-        options: { key, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'vigenere')
@@ -84,12 +84,12 @@ export class Vigenere extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { key, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: vigenereProcess(text, key, true, preserveCase, stripNonAlpha),
+        text: vigenereProcess(text, true, resolved),
         cipher: 'vigenere',
         operation: 'decode',
-        options: { key, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'vigenere')

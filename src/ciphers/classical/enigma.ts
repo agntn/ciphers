@@ -93,19 +93,6 @@ function mod26(value: number): number {
   return ((value % 26) + 26) % 26
 }
 
-function throughRotor(
-  value: number,
-  rotorIndex: number,
-  position: number,
-  ring: number,
-  reverse: boolean,
-): number {
-  const wiring = ROTORS[rotorIndex]!.wiring
-  const shifted = mod26(value + position - ring)
-  const wired = reverse ? wiring.indexOf(ALPHABET[shifted]!) : wiring.codePointAt(shifted)! - 65
-  return mod26(wired - position + ring)
-}
-
 function stepRotors(positions: RotorPositions): RotorPositions {
   const middleAtNotch = positions[1] === ROTORS[1].notch.codePointAt(0)! - 65
   const rightAtNotch = positions[2] === ROTORS[2].notch.codePointAt(0)! - 65
@@ -123,11 +110,17 @@ function transformLetter(
 ): string {
   const input = character.toUpperCase().codePointAt(0)! - 65
   let value = config.plugboard[input]!
-  for (let rotor = 2; rotor >= 0; rotor--)
-    value = throughRotor(value, rotor, positions[rotor]!, config.rings[rotor]!, false)
+  for (let rotor = 2; rotor >= 0; rotor--) {
+    const offset = positions[rotor]! - config.rings[rotor]!
+    const shifted = mod26(value + offset)
+    value = mod26(ROTORS[rotor]!.wiring.codePointAt(shifted)! - 65 - offset)
+  }
   value = REFLECTOR_B.codePointAt(value)! - 65
-  for (let rotor = 0; rotor < 3; rotor++)
-    value = throughRotor(value, rotor, positions[rotor]!, config.rings[rotor]!, true)
+  for (let rotor = 0; rotor < 3; rotor++) {
+    const offset = positions[rotor]! - config.rings[rotor]!
+    const shifted = mod26(value + offset)
+    value = mod26(ROTORS[rotor]!.wiring.indexOf(ALPHABET[shifted]!) - offset)
+  }
   value = config.plugboard[value]!
 
   const encoded = ALPHABET[value]!

@@ -16,7 +16,7 @@ function transform(
     const keyedSquares = [keyedSquare(key, omit), keyedSquare(secondKey, omit)] as const
     const [from, to] =
       operation === 'encode' ? [plainSquares, keyedSquares] : [keyedSquares, plainSquares]
-    const output = pairs(text, operation, omit, 'four-square')
+    const output = pairs(text, operation, { omit, cipher: 'four-square' })
       .map((pair) => corners(pair, from, to))
       .join('')
     return {

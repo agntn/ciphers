@@ -21,6 +21,13 @@ export const OCB_TAG_LENGTHS = [64, 96, 128] as const
 /** How long the OCB tag is, in bits. */
 export type OcbTagLength = (typeof OCB_TAG_LENGTHS)[number]
 
+interface OcbOptions {
+  readonly operation: 'encrypt' | 'decrypt'
+  readonly nonce: Bytes
+  readonly aad: Bytes
+  readonly tagLength: OcbTagLength
+}
+
 /**
  * RFC 7253 §2: shift the 128-bit string left by one bit, and when a one fell off the top, XOR
  * 0x87 into the last byte.
@@ -135,27 +142,18 @@ function initialOffset(encrypt: (block: Bytes) => Bytes, nonce: Bytes, tagLength
  *
  * @param data - Plaintext to encrypt, or ciphertext with the tag at its end to decrypt.
  * @param key - 16, 24 or 32 key bytes.
- * @param operation - Which way to go.
- * @param nonce - 1 to 15 bytes, never used twice under one key.
- * @param aad - Associated data: authenticated, not encrypted, not part of the output.
- * @param tagLength - Tag length in bits.
+ * @param options - Direction, 1 to 15-byte nonce, associated data and tag length in bits.
+ *   Never reuse a nonce under one key. Associated data is authenticated but not encrypted.
  * @returns {number[]} Ciphertext and tag, or the plaintext.
  */
-export function aesOcb(
-  data: Bytes,
-  key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  nonce: Bytes,
-  aad: Bytes,
-  tagLength: OcbTagLength,
-): number[] {
-  const tagBytes = tagLength / 8
-  if (operation === 'decrypt' && data.length < tagBytes) {
+export function aesOcb(data: Bytes, key: Bytes, options: OcbOptions): number[] {
+  const tagBytes = options.tagLength / 8
+  if (options.operation === 'decrypt' && data.length < tagBytes) {
     throw new CipherError(
       `[aes-ocb] Ciphertext must end in a ${tagBytes}-byte tag, got ${data.length} bytes`,
     )
   }
-  const result = blockOcb(aesBlock, data, key, operation, nonce, aad, tagLength)
+  const result = blockOcb(aesBlock, data, { ...options, key })
   if (!result) {
     throw new CipherError(
       '[aes-ocb] Tag does not match: wrong key, nonce, aad or tagLength, or the ciphertext was changed',
@@ -169,22 +167,15 @@ export function aesOcb(
  *
  * @param cipher - The block cipher.
  * @param data - Plaintext, or ciphertext ending in a whole tag.
- * @param key - A key `cipher` takes.
- * @param operation - Which way to go.
- * @param nonce - 1 to 15 bytes.
- * @param aad - Associated data, possibly empty.
- * @param tagLength - Tag length in bits.
+ * @param options - Key, direction, 1 to 15-byte nonce, associated data and tag length in bits.
  * @returns {number[] | undefined} Ciphertext and tag, the plaintext, or nothing when the tag fails.
  */
 export function blockOcb(
   cipher: BlockFunction,
   data: Bytes,
-  key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  nonce: Bytes,
-  aad: Bytes,
-  tagLength: OcbTagLength,
+  options: OcbOptions & { readonly key: Bytes },
 ): number[] | undefined {
+  const { key, operation, nonce, aad, tagLength } = options
   const encrypt = cipher(key, 'encrypt')
   const transform = operation === 'encrypt' ? encrypt : cipher(key, 'decrypt')
   const tagBytes = tagLength / 8
@@ -228,13 +219,14 @@ type OcbSettings = { nonce: string; tagLength: OcbTagLength; aad: string }
 
 function readSettings(options: Readonly<CipherBaseOptions>): OcbSettings {
   if (options.nonce === undefined || options.nonce === '') throw new MissingOptionError('nonce')
-  const nonce = readHex(
-    options.nonce,
-    'nonce',
-    (digits) => digits >= 2 && digits <= 30,
-    'must be 2 to 30 hex digits (a 1 to 15-byte nonce)',
-  )
-  const aad = readHex(getOpt(options, 'aad', ''), 'aad', () => true, 'must be whole bytes of hex')
+  const nonce = readHex(options.nonce, 'nonce', {
+    fits: (digits) => digits >= 2 && digits <= 30,
+    rule: 'must be 2 to 30 hex digits (a 1 to 15-byte nonce)',
+  })
+  const aad = readHex(getOpt(options, 'aad', ''), 'aad', {
+    fits: () => true,
+    rule: 'must be whole bytes of hex',
+  })
   const tagLength = getOpt<unknown>(options, 'tagLength', 128)
   if (!OCB_TAG_LENGTHS.includes(tagLength as OcbTagLength)) {
     throw new InvalidOptionError(
@@ -255,15 +247,13 @@ const AES_OCB: BlockMode<OcbSettings> = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: readSettings,
-  run: (data, key, operation, settings) =>
-    aesOcb(
-      data,
-      key,
+  run: (data, key, { operation, settings }) =>
+    aesOcb(data, key, {
       operation,
-      fromHex(settings.nonce),
-      fromHex(settings.aad),
-      settings.tagLength,
-    ),
+      nonce: fromHex(settings.nonce),
+      aad: fromHex(settings.aad),
+      tagLength: settings.tagLength,
+    }),
 }
 
 export class AesOcb extends BlockCipher<OcbSettings> {

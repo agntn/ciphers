@@ -14,7 +14,7 @@ const AES: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
-  run: aesEcb,
+  run: (data, key, { operation }) => aesEcb(data, key, operation),
 }
 
 export class Aes extends BlockCipher {

@@ -14,7 +14,7 @@ const TRIPLE_DES: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32, 48],
   keyError: 'must be 32 or 48 hex digits (a two-key or three-key Triple DES key)',
-  run: tripleDesEcb,
+  run: (data, key, { operation }) => tripleDesEcb(data, key, operation),
 }
 
 export class TripleDes extends BlockCipher {

@@ -23,7 +23,12 @@ function readNumber(bytes: Bytes, at: number, size: number): number {
   return value
 }
 
-function slice(bytes: Bytes, from: number, length: number, start: number): number[] {
+function slice(
+  bytes: Bytes,
+  start: number,
+  chunk: { readonly next: number; readonly length: number },
+): number[] {
+  const { next: from, length } = chunk
   if (from + length > bytes.length) throw truncated(start)
   return bytes.slice(from, from + length)
 }
@@ -42,7 +47,7 @@ function readOldPacket(bytes: Bytes, at: number): Read {
   const size = 1 << type
   const length = readNumber(bytes, at + 1, size)
   return {
-    packet: { tag, body: slice(bytes, at + 1 + size, length, at) },
+    packet: { tag, body: slice(bytes, at, { next: at + 1 + size, length }) },
     next: at + 1 + size + length,
   }
 }
@@ -77,7 +82,7 @@ function readNewPacket(bytes: Bytes, at: number): Read {
   let position = at + 1
   for (let partial = true; partial;) {
     const chunk = readNewLength(bytes, position)
-    chunks.push(slice(bytes, chunk.next, chunk.length, at))
+    chunks.push(slice(bytes, at, chunk))
     position = chunk.next + chunk.length
     partial = chunk.partial
   }

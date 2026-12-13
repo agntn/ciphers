@@ -1,11 +1,22 @@
 import type { Bytes } from '../../../core/block-mode.ts'
-import { bytesLe, checkCounter, rotl, wordsLe, xorKeystream } from '../words.ts'
+import { type NonceOptions, bytesLe, checkCounter, rotl, wordsLe, xorKeystream } from '../words.ts'
 
 /** "expand 32-byte k" as four little-endian words, the first row of every ChaCha state. */
 const SIGMA = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574] as const
 
 /** The largest block counter of RFC 8439, which keeps it in one 32-bit word. */
 export const CHACHA_MAX_COUNTER = 0xffffffff
+
+const QUARTERS = [
+  { a: 0, b: 4, c: 8, d: 12 },
+  { a: 1, b: 5, c: 9, d: 13 },
+  { a: 2, b: 6, c: 10, d: 14 },
+  { a: 3, b: 7, c: 11, d: 15 },
+  { a: 0, b: 5, c: 10, d: 15 },
+  { a: 1, b: 6, c: 11, d: 12 },
+  { a: 2, b: 7, c: 8, d: 13 },
+  { a: 3, b: 4, c: 9, d: 14 },
+] as const
 
 /**
  * The 20 rounds of RFC 8439 §2.3, without adding the input back.
@@ -15,25 +26,17 @@ export const CHACHA_MAX_COUNTER = 0xffffffff
  */
 export function chachaRounds(input: readonly number[]): number[] {
   const x = [...input]
-  const quarter = (a: number, b: number, c: number, d: number): void => {
-    x[a] = (x[a]! + x[b]!) >>> 0
-    x[d] = rotl(x[d]! ^ x[a]!, 16)
-    x[c] = (x[c]! + x[d]!) >>> 0
-    x[b] = rotl(x[b]! ^ x[c]!, 12)
-    x[a] = (x[a]! + x[b]!) >>> 0
-    x[d] = rotl(x[d]! ^ x[a]!, 8)
-    x[c] = (x[c]! + x[d]!) >>> 0
-    x[b] = rotl(x[b]! ^ x[c]!, 7)
-  }
   for (let round = 0; round < 10; round++) {
-    quarter(0, 4, 8, 12)
-    quarter(1, 5, 9, 13)
-    quarter(2, 6, 10, 14)
-    quarter(3, 7, 11, 15)
-    quarter(0, 5, 10, 15)
-    quarter(1, 6, 11, 12)
-    quarter(2, 7, 8, 13)
-    quarter(3, 4, 9, 14)
+    for (const { a, b, c, d } of QUARTERS) {
+      x[a] = (x[a]! + x[b]!) >>> 0
+      x[d] = rotl(x[d]! ^ x[a]!, 16)
+      x[c] = (x[c]! + x[d]!) >>> 0
+      x[b] = rotl(x[b]! ^ x[c]!, 12)
+      x[a] = (x[a]! + x[b]!) >>> 0
+      x[d] = rotl(x[d]! ^ x[a]!, 8)
+      x[c] = (x[c]! + x[d]!) >>> 0
+      x[b] = rotl(x[b]! ^ x[c]!, 7)
+    }
   }
   return x
 }
@@ -69,12 +72,12 @@ export function hchacha20(key: Bytes, nonce: Bytes): number[] {
  *
  * @param data - Any number of bytes.
  * @param key - 32 key bytes.
- * @param nonce - 12 nonce bytes.
- * @param counter - The first block counter.
+ * @param options - 12 nonce bytes and the first block counter.
  * @returns {number[]} As many bytes as came in.
  * @throws {InvalidOptionError} When the data needs a counter past 2^32 - 1.
  */
-export function chacha20Xor(data: Bytes, key: Bytes, nonce: Bytes, counter: number): number[] {
+export function chacha20Xor(data: Bytes, key: Bytes, options: NonceOptions): number[] {
+  const { nonce, counter } = options
   checkCounter(counter, data.length, CHACHA_MAX_COUNTER)
   return xorKeystream(data, (index) => chachaBlock(key, counter + index, nonce))
 }

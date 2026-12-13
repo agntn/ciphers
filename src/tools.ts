@@ -149,7 +149,6 @@ function refusalAtArgument(error: unknown, fields: readonly string[]): unknown {
  * @returns {ToolDefinition<Input, Details>} The same tool, its executor wrapped.
  */
 function defineCipherTool<const Input extends ToolDefinition['input'], Details>(
-  /* oxlint-disable-next-line typescript/prefer-readonly-parameter-types */
   tool: ToolDefinition<Input, Details>,
 ): ToolDefinition<Input, Details> {
   const fields = Object.keys(tool.input.properties)
@@ -898,8 +897,7 @@ export const periodEstimateTool = defineCipherTool({
     positional: ['text'],
     stdin: ['text'],
   },
-  execute: async (params) =>
-    answer(formatPeriodEstimate(await loadLibrary(), params.text, params.lang, params.maxPeriod)),
+  execute: async (params) => answer(formatPeriodEstimate(await loadLibrary(), params)),
 })
 
 export const familyGuessTool = defineCipherTool({
@@ -985,8 +983,7 @@ export const passphraseProbeTool = defineCipherTool({
     positional: ['text'],
     stdin: ['text'],
   },
-  execute: async ({ text, key, ...grid }) =>
-    answer(formatPassphraseProbe(await loadLibrary(), text, key, grid)),
+  execute: async (params) => answer(formatPassphraseProbe(await loadLibrary(), params)),
 })
 
 export const cribDragTool = defineCipherTool({

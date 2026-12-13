@@ -194,18 +194,16 @@ function byLayout(symbols: string, fits = true): GuessConfidence {
  *
  * @param ciphers - Built-in cipher names, the likeliest first.
  * @param confidence - How far the guess can be trusted.
- * @param signal - What in the text points here.
- * @param options - Options that decode the text with the first cipher.
+ * @param details - What points here and any known or missing cipher options.
  * @returns {FamilyCandidate} The candidate.
  */
 function candidate(
   ciphers: readonly string[],
   confidence: GuessConfidence,
-  signal: string,
-  options?: Readonly<Record<string, number>>,
+  details: Pick<FamilyCandidate, 'signal' | 'options' | 'needs'>,
 ): FamilyCandidate {
   const families = [...new Set(ciphers.map((name) => create(name).info().family))]
-  return { families, ciphers, confidence, signal, ...(options === undefined ? {} : { options }) }
+  return { families, ciphers, confidence, ...details }
 }
 
 /** One text as the rules read it. */
@@ -291,7 +289,9 @@ function read(text: string, language: FrequencyLanguage): Reading {
 function morse(reading: Readonly<Reading>): FamilyCandidate[] {
   const { text, symbols } = reading
   if (!/^[.\-/\s]+$/.test(text) || !/[.-]/.test(text)) return []
-  return [candidate(['morse'], byLayout(symbols), 'Only dots, dashes, spaces and slashes.')]
+  return [
+    candidate(['morse'], byLayout(symbols), { signal: 'Only dots, dashes, spaces and slashes.' }),
+  ]
 }
 
 /**
@@ -306,26 +306,26 @@ function gridDigits(reading: Readonly<Reading>): FamilyCandidate[] {
   const tokens = text.trim().split(/\s+/)
   if (tokens.every((token) => token.length === 2)) {
     const signal = 'Digits 1 to 5 in pairs, one grid cell each.'
-    return [candidate(['polybius'], byLayout(symbols), signal)]
+    return [candidate(['polybius'], byLayout(symbols), { signal })]
   }
   if (tokens.every((token) => token.length === 1)) {
     const even = tokens.length % 2 === 0
     return [
-      candidate(
-        ['tap-code'],
-        byLayout(symbols, even),
-        `Single digits 1 to 5${even ? ', a row and a column per letter' : ', an odd count'}.`,
-      ),
-      candidate(['polybius'], 'low', 'Digits 1 to 5, and polybius reads them in pairs too.'),
+      candidate(['tap-code'], byLayout(symbols, even), {
+        signal: `Single digits 1 to 5${even ? ', a row and a column per letter' : ', an odd count'}.`,
+      }),
+      candidate(['polybius'], 'low', {
+        signal: 'Digits 1 to 5, and polybius reads them in pairs too.',
+      }),
     ]
   }
   return [
-    candidate(
-      ['polybius'],
-      lower(byLayout(symbols)),
-      'Digits 1 to 5 not split in pairs. Polybius wants them spaced as pairs.',
-    ),
-    candidate(['tap-code'], 'low', 'Digits 1 to 5, and tap-code wants them spaced one by one.'),
+    candidate(['polybius'], lower(byLayout(symbols)), {
+      signal: 'Digits 1 to 5 not split in pairs. Polybius wants them spaced as pairs.',
+    }),
+    candidate(['tap-code'], 'low', {
+      signal: 'Digits 1 to 5, and tap-code wants them spaced one by one.',
+    }),
   ]
 }
 
@@ -349,14 +349,10 @@ function widerSquare(reading: Readonly<Reading>): FamilyCandidate[] {
       : 'Character codes pair up the same way'
   return [
     ...others,
-    {
-      ...candidate(
-        ['polybius'],
-        others.length > 0 ? 'low' : lower(byLayout(symbols)),
-        `Digit pairs with a ${side}, so ${size}. Polybius reads it with the alphabet that filled it. ${rival}.`,
-      ),
+    candidate(['polybius'], others.length > 0 ? 'low' : lower(byLayout(symbols)), {
+      signal: `Digit pairs with a ${side}, so ${size}. Polybius reads it with the alphabet that filled it. ${rival}.`,
       needs: ['alphabet'],
-    },
+    }),
   ]
 }
 
@@ -372,11 +368,9 @@ function adfgvx(reading: Readonly<Reading>): FamilyCandidate[] {
   if (!/^[ADFGVX]+$/.test(letters) || new Set(letters).size < 3) return []
   const even = letters.length % 2 === 0
   return [
-    candidate(
-      ['adfgvx'],
-      byLayout(symbols, even),
-      `Only the letters A, D, F, G, V and X${even ? '' : ', an odd count'}.`,
-    ),
+    candidate(['adfgvx'], byLayout(symbols, even), {
+      signal: `Only the letters A, D, F, G, V and X${even ? '' : ', an odd count'}.`,
+    }),
   ]
 }
 
@@ -396,11 +390,9 @@ function bacon(reading: Readonly<Reading>): FamilyCandidate[] {
   let confidence: GuessConfidence = whole ? 'high' : 'medium'
   if (letters.length < 10) confidence = 'low'
   return [
-    candidate(
-      ['bacon'],
-      ab ? confidence : lower(confidence),
-      `Two letters only, ${alphabet.join(' and ')}, ${whole ? 'in whole groups of five' : 'not a multiple of five'}${ab ? '' : ', and bacon reads only A and B'}.`,
-    ),
+    candidate(['bacon'], ab ? confidence : lower(confidence), {
+      signal: `Two letters only, ${alphabet.join(' and ')}, ${whole ? 'in whole groups of five' : 'not a multiple of five'}${ab ? '' : ', and bacon reads only A and B'}.`,
+    }),
   ]
 }
 
@@ -414,7 +406,7 @@ function armored(reading: Readonly<Reading>): FamilyCandidate[] {
   if (!reading.text.includes('-----BEGIN PGP MESSAGE-----')) return []
   const signal =
     'An armored OpenPGP message. openpgp opens it with a passphrase, not with a private key.'
-  return [candidate(['openpgp'], 'high', signal)]
+  return [candidate(['openpgp'], 'high', { signal })]
 }
 
 /**
@@ -428,7 +420,7 @@ function zipArchive(reading: Readonly<Reading>): FamilyCandidate[] {
     return []
   const signal =
     'A ZIP archive, hex or base64 of a PK local header. zipcrypto opens what zip -e encrypted, with the password or the three keys bkcrack recovers.'
-  return [candidate(['zipcrypto'], 'high', signal)]
+  return [candidate(['zipcrypto'], 'high', { signal })]
 }
 
 /**
@@ -441,7 +433,7 @@ function salted(reading: Readonly<Reading>): FamilyCandidate[] {
   const { symbols } = reading
   if (!/^U2FsdGVkX1[A-Za-z0-9+/]*={0,2}$/.test(symbols)) return []
   const signal = 'Base64 opening with U2FsdGVkX1, the Salted__ header of OpenSSL and CryptoJS.'
-  return [candidate(['aes-passphrase'], 'high', signal)]
+  return [candidate(['aes-passphrase'], 'high', { signal })]
 }
 
 /**
@@ -454,19 +446,17 @@ function byBlockLength(digits: number): FamilyCandidate[] {
   const found: FamilyCandidate[] = []
   if (digits % 32 === 0) {
     found.push(
-      candidate(BLOCK_16, 'high', `${digits} hex digits, whole 16-byte blocks.`),
-      candidate(BLOCK_8, 'medium', `${digits} hex digits, whole 8-byte blocks too.`),
+      candidate(BLOCK_16, 'high', { signal: `${digits} hex digits, whole 16-byte blocks.` }),
+      candidate(BLOCK_8, 'medium', { signal: `${digits} hex digits, whole 8-byte blocks too.` }),
     )
   } else if (digits % 16 === 0) {
-    found.push(candidate(BLOCK_8, 'high', `${digits} hex digits, whole 8-byte blocks.`))
+    found.push(candidate(BLOCK_8, 'high', { signal: `${digits} hex digits, whole 8-byte blocks.` }))
   }
   const blocks = digits % 16 === 0
   found.push(
-    candidate(
-      STREAM,
-      blocks ? 'low' : 'high',
-      `${digits} hex digits${blocks ? '' : ', no whole number of blocks'}: a stream cipher or a block cipher in a stream mode.`,
-    ),
+    candidate(STREAM, blocks ? 'low' : 'high', {
+      signal: `${digits} hex digits${blocks ? '' : ', no whole number of blocks'}: a stream cipher or a block cipher in a stream mode.`,
+    }),
   )
   return found
 }
@@ -507,7 +497,7 @@ function alphabetNumbers(reading: Readonly<Reading>): FamilyCandidate[] {
     separator === '-' || separator.length > 10
       ? 'Numbers 1 to 26, one letter each.'
       : `Numbers 1 to 26, one letter each, mostly split by ${JSON.stringify(separator)}: pass that as separator to join the words.`
-  return [candidate(['a1z26'], byLayout(symbols), signal), ...nihilist(reading)]
+  return [candidate(['a1z26'], byLayout(symbols), { signal }), ...nihilist(reading)]
 }
 
 /**
@@ -527,11 +517,9 @@ function nihilist(reading: Readonly<Reading>): FamilyCandidate[] {
     return []
   }
   return [
-    candidate(
-      ['nihilist'],
-      numbers.length >= 10 ? 'medium' : 'low',
-      `${numbers.length} numbers from 22 to 110 and none ending in 1, as two square cells added together give.`,
-    ),
+    candidate(['nihilist'], numbers.length >= 10 ? 'medium' : 'low', {
+      signal: `${numbers.length} numbers from 22 to 110 and none ending in 1, as two square cells added together give.`,
+    }),
   ]
 }
 
@@ -577,11 +565,9 @@ function rot47(reading: Readonly<Reading>): FamilyCandidate[] {
   const { counts, letters } = letterCounts(create('rot47').decode(text).text)
   if (letters < MIN_LETTERS || fitGap(counts, letters, language) <= READS_LIKE_LANGUAGE) return []
   return [
-    candidate(
-      ['rot47'],
-      byLetters(letters, 100, 30),
-      `Punctuation in place of letters, and ROT47 turns it into letters that fit ${language}.`,
-    ),
+    candidate(['rot47'], byLetters(letters, 100, 30), {
+      signal: `Punctuation in place of letters, and ROT47 turns it into letters that fit ${language}.`,
+    }),
   ]
 }
 
@@ -630,20 +616,27 @@ function keyThatReads(reading: Readonly<Reading>): FamilyCandidate[] {
   if (gap > READS_LIKE_LANGUAGE || lift < ONE_ALPHABET) return []
   const { a, b, gap: keyGap, lead } = bestAffine(reading)
   if (keyGap <= KEY_READS || lead < KEY_LEAD) return []
-  let named: [string, Record<string, number> | undefined, string] = [
-    'affine',
-    { a, b },
-    `affine a=${a} b=${b}`,
-  ]
-  if (a === 1) named = ['caesar', { shift: b }, `Caesar shift ${b}${b === 13 ? ' (ROT13)' : ''}`]
-  if (a === 25 && b === 25) named = ['atbash', undefined, 'Atbash']
-  const [name, options, label] = named
+  let named: { name: string; label: string; options?: Record<string, number> } = {
+    name: 'affine',
+    label: `affine a=${a} b=${b}`,
+    options: { a, b },
+  }
+  if (a === 1)
+    named = {
+      name: 'caesar',
+      label: `Caesar shift ${b}${b === 13 ? ' (ROT13)' : ''}`,
+      options: { shift: b },
+    }
+  if (a === 25 && b === 25) named = { name: 'atbash', label: 'Atbash' }
+  const { name, label, ...details } = named
   return [
     candidate(
       [name, ...MONOALPHABETIC.filter((other) => other !== name)],
       byLetters(letters, 100, 30),
-      `IoC ${ic.toFixed(4)} is close to ${language} plaintext, one alphabet throughout, and ${label} makes the letters fit ${language}.`,
-      options,
+      {
+        signal: `IoC ${ic.toFixed(4)} is close to ${language} plaintext, one alphabet throughout, and ${label} makes the letters fit ${language}.`,
+        ...details,
+      },
     ),
   ]
 }
@@ -662,11 +655,9 @@ function square(reading: Readonly<Reading>): FamilyCandidate[] {
   const pairs = several ? byLetters(letters, 200, 60) : lower(byLetters(letters, 200, 60))
   const even = letters % 2 === 0
   const stirred = bifid(letters, doubled, several)
-  const playfair = candidate(
-    ['playfair'],
-    pairs,
-    `${letters} letters, an even count with no J and no pair of the same letter twice.`,
-  )
+  const playfair = candidate(['playfair'], pairs, {
+    signal: `${letters} letters, an even count with no J and no pair of the same letter twice.`,
+  })
   return [
     ...(even && !doubled ? [playfair] : []),
     ...(stirred === undefined ? [] : [stirred]),
@@ -698,11 +689,11 @@ function keyedPairs(
         ? `no ${language} pair table to spot them`
         : `too few pairs here read as ${language} to say so`
     const signal = `${letters} letters, an even count with no J. A two-square lets about one pair in five through, but ${why}.`
-    return [four, candidate(['two-square'], lower(four.confidence), signal)]
+    return [four, candidate(['two-square'], lower(four.confidence), { signal })]
   }
   const order = through === 'horizontal' ? 'back to front' : 'as they stand'
   const signal = `${letters} letters, an even count with no J, and more pairs read as ${language} ${order} than another digraph cipher leaves: a ${through} two-square lets one in five through.`
-  return [candidate(['two-square'], four.confidence, signal), four]
+  return [candidate(['two-square'], four.confidence, { signal }), four]
 }
 
 /**
@@ -733,11 +724,9 @@ function fourSquare(
   confidence: GuessConfidence | undefined,
   fallback: GuessConfidence,
 ): FamilyCandidate {
-  return candidate(
-    ['four-square'],
-    confidence ?? fallback,
-    `${letters} letters, an even count with no J, read in pairs across two keyed squares.`,
-  )
+  return candidate(['four-square'], confidence ?? fallback, {
+    signal: `${letters} letters, an even count with no J, read in pairs across two keyed squares.`,
+  })
 }
 
 /**
@@ -752,11 +741,9 @@ function bifid(letters: number, doubled: boolean, several: boolean): FamilyCandi
   if (letters < 40) return undefined
   let confidence = byLetters(letters, 300, 100)
   if (!doubled) confidence = lower(confidence)
-  return candidate(
-    ['bifid'],
-    several ? confidence : 'low',
-    `No J in ${letters} letters, as a 5×5 square leaves it${several ? ', while several alphabets would use it' : ''}.`,
-  )
+  return candidate(['bifid'], several ? confidence : 'low', {
+    signal: `No J in ${letters} letters, as a 5×5 square leaves it${several ? ', while several alphabets would use it' : ''}.`,
+  })
 }
 
 /**
@@ -771,11 +758,9 @@ function hill(reading: Readonly<Reading>): FamilyCandidate[] {
   const blocks = [2, 3].filter((size) => letters % size === 0)
   if (blocks.length === 0) return []
   return [
-    candidate(
-      ['hill'],
-      lower(byLetters(letters, 200, 60)),
-      `${letters} letters with no spaces, whole blocks of ${blocks.join(' or ')}, flat counts and a J, as a Hill matrix leaves them.`,
-    ),
+    candidate(['hill'], lower(byLetters(letters, 200, 60)), {
+      signal: `${letters} letters with no spaces, whole blocks of ${blocks.join(' or ')}, flat counts and a J, as a Hill matrix leaves them.`,
+    }),
   ]
 }
 
@@ -789,13 +774,11 @@ function oneAlphabet(reading: Readonly<Reading>): FamilyCandidate {
   const { language, letters, ic, lift } = reading
   if (lift < ONE_ALPHABET) {
     const signal = `IoC ${ic.toFixed(4)} on ${letters} letters can still come from one alphabet.`
-    return candidate([...MONOALPHABETIC, 'substitution'], 'low', signal)
+    return candidate([...MONOALPHABETIC, 'substitution'], 'low', { signal })
   }
-  return candidate(
-    ['substitution', ...MONOALPHABETIC],
-    lower(byLetters(letters, 200, 100)),
-    `IoC ${ic.toFixed(4)} is close to ${language} plaintext, one alphabet throughout, but no Caesar, Atbash or affine key makes the letters fit ${language}: a mixed alphabet, or a short text.`,
-  )
+  return candidate(['substitution', ...MONOALPHABETIC], lower(byLetters(letters, 200, 100)), {
+    signal: `IoC ${ic.toFixed(4)} is close to ${language} plaintext, one alphabet throughout, but no Caesar, Atbash or affine key makes the letters fit ${language}: a mixed alphabet, or a short text.`,
+  })
 }
 
 /**
@@ -808,20 +791,18 @@ function severalAlphabets(reading: Readonly<Reading>): FamilyCandidate[] {
   const { symbols, language, letters, ic, lift } = reading
   if (lift >= ONE_ALPHABET) {
     const signal = `IoC ${ic.toFixed(4)} on ${letters} letters can still come from several alphabets.`
-    return [candidate(POLYALPHABETIC, 'low', signal)]
+    return [candidate(POLYALPHABETIC, 'low', { signal })]
   }
   let confidence = byLetters(letters, 200, 100)
   if (unsure(reading) || (letters >= 100 && !/j/i.test(symbols))) confidence = lower(confidence)
   const found = [
-    candidate(
-      POLYALPHABETIC,
-      confidence,
-      `IoC ${ic.toFixed(4)} sits below ${language} plaintext (~${languageTables(language).ic.toFixed(3)}) toward uniform random (~0.038), so several alphabets take turns.`,
-    ),
+    candidate(POLYALPHABETIC, confidence, {
+      signal: `IoC ${ic.toFixed(4)} sits below ${language} plaintext (~${languageTables(language).ic.toFixed(3)}) toward uniform random (~0.038), so several alphabets take turns.`,
+    }),
   ]
   if (lift < FLAT) {
     const signal = `IoC ${ic.toFixed(4)} is as flat as random letters, as a rotor machine leaves it.`
-    found.push(candidate(['enigma'], lower(byLetters(letters, 200, 100)), signal))
+    found.push(candidate(['enigma'], lower(byLetters(letters, 200, 100)), { signal }))
   }
   return found
 }
@@ -847,11 +828,9 @@ function alphabets(reading: Readonly<Reading>): FamilyCandidate[] {
   const { language, letters, lift, gap } = reading
   if (gap > READS_LIKE_LANGUAGE) {
     return [
-      candidate(
-        ['rail-fence', 'columnar', 'route'],
-        byLetters(letters, 100, 30),
-        `The letters fit ${language} as they stand. Moved, not replaced, or not enciphered at all.`,
-      ),
+      candidate(['rail-fence', 'columnar', 'route'], byLetters(letters, 100, 30), {
+        signal: `The letters fit ${language} as they stand. Moved, not replaced, or not enciphered at all.`,
+      }),
     ]
   }
   const one = [oneAlphabet(reading)]

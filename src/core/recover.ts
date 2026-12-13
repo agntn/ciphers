@@ -373,16 +373,17 @@ function shortestPeriod(key: string): string {
  *
  * @param codes - Ciphertext letters as 0 to 25.
  * @param period - Key length.
- * @param signs - How the cipher combines a letter and a key letter into plaintext.
- * @param language - Language the plaintext reads in.
+ * @param options - The cipher and language model.
+ * @param options.signs - How the cipher combines a letter and a key letter into plaintext.
+ * @param options.language - Language the plaintext reads in.
  * @returns {number[]} One key letter per column as 0 to 25.
  */
 function chiSquaredKey(
   codes: readonly number[],
   period: number,
-  signs: readonly [letter: number, key: number],
-  language: FrequencyLanguage,
+  options: Readonly<{ signs: readonly [letter: number, key: number]; language: FrequencyLanguage }>,
 ): number[] {
+  const { signs, language } = options
   const expected = Array.from({ length: 26 }, (_, code) =>
     Math.exp(languageTables(language).letterLogs.get(String.fromCodePoint(65 + code))!),
   )
@@ -444,16 +445,17 @@ function quadgramStarts(positions: readonly number[], length: number): number[] 
  *
  * @param codes - Ciphertext letters as 0 to 25, the first `SEARCH_LETTERS` of them.
  * @param start - Key letters as 0 to 25 to start from.
- * @param signs - How the cipher combines a letter and a key letter into plaintext.
- * @param levels - The quadgram table.
+ * @param options - The cipher and quadgram model.
+ * @param options.signs - How the cipher combines a letter and a key letter into plaintext.
+ * @param options.levels - The quadgram table.
  * @returns {number[]} The key where no change helps, or `PERIODIC_ROUNDS` ran out.
  */
 function climbPeriodic(
   codes: readonly number[],
   start: readonly number[],
-  signs: readonly [letter: number, key: number],
-  levels: ArrayLike<number>,
+  options: Readonly<{ signs: readonly [letter: number, key: number]; levels: ArrayLike<number> }>,
 ): number[] {
+  const { signs, levels } = options
   const key = [...start]
   const period = key.length
   const plain = new Uint8Array(codes.length)
@@ -514,18 +516,19 @@ function climbPeriodic(
 /**
  * Keys of a periodic cipher: chi-squared per column for each length, then the quadgram climb.
  *
- * @param codes - Ciphertext letters as 0 to 25.
  * @param text - The ciphertext.
  * @param options - Options of `recoverKey`.
- * @param score - The scorer.
+ * @param search - The input to score.
+ * @param search.codes - Ciphertext letters as 0 to 25.
+ * @param search.score - The scorer.
  * @returns {Found[]} One key per length tried, repeated keys once.
  */
 function periodicKeys(
-  codes: readonly number[],
   text: string,
   options: Readonly<KeyRecoveryOptions>,
-  score: Readonly<Scorer>,
+  search: Readonly<{ codes: readonly number[]; score: Readonly<Scorer> }>,
 ): Found[] {
+  const { codes, score } = search
   if (score.levels !== undefined && codes.length < 4) return []
   const language = options.language ?? 'en'
   const signs = periodicSigns[options.cipher]!
@@ -537,10 +540,12 @@ function periodicKeys(
       : [options.period]
   const sample = codes.slice(0, SEARCH_LETTERS)
   const found = new Map<string, number>()
+  const model = { signs, language }
+  const climb = score.levels === undefined ? undefined : { signs, levels: score.levels }
   for (const period of periods) {
     if (period > codes.length) continue
-    let key = chiSquaredKey(codes, period, signs, language)
-    if (score.levels !== undefined) key = climbPeriodic(sample, key, signs, score.levels)
+    let key = chiSquaredKey(codes, period, model)
+    if (climb !== undefined) key = climbPeriodic(sample, key, climb)
     const word = shortestPeriod(String.fromCodePoint(...key.map((shift) => 65 + shift)))
     const plain = sample.map((code, index) => {
       const shift = word.codePointAt(index % word.length)! - 65
@@ -589,16 +594,17 @@ function shuffled(next: () => number): number[] {
  *
  * @param codes - Ciphertext letters as 0 to 25.
  * @param start - Plaintext letter code per cipher letter code to start from.
- * @param present - Cipher letter codes the text uses; a swap needs one of them.
- * @param score - The scorer.
+ * @param options - The letters and scorer for every restart.
+ * @param options.present - Cipher letter codes the text uses; a swap needs one of them.
+ * @param options.score - The scorer.
  * @returns {Found} The key in `KeyCandidate` form and its total score.
  */
 function climbSubstitution(
   codes: readonly number[],
   start: readonly number[],
-  present: readonly number[],
-  score: Readonly<Scorer>,
+  options: Readonly<{ present: readonly number[]; score: Readonly<Scorer> }>,
 ): Found {
+  const { present, score } = options
   const plainOf = [...start]
   const plain = new Uint8Array(codes.length)
   const decode = (): number => {
@@ -668,9 +674,10 @@ function substitutionKeys(codes: readonly number[], score: Readonly<Scorer>): Fo
     Math.max(Math.ceil(SUBSTITUTION_BUDGET / sample.length), SUBSTITUTION_RESTARTS[0]),
     SUBSTITUTION_RESTARTS[1],
   )
+  const climb = { present, score }
   for (let restart = 0; restart <= restarts; restart++) {
     const start = restart === 0 ? frequencyStart(sample) : shuffled(next)
-    const { key, fit } = climbSubstitution(sample, start, present, score)
+    const { key, fit } = climbSubstitution(sample, start, climb)
     found.set(key, fit / (sample.length - 3))
   }
   return [...found].map(([key, fit]) => ({ key, fit }))
@@ -702,18 +709,19 @@ function* columnOrders(length: number): Generator<number[]> {
 /**
  * The letters of the first plaintext characters a column order gives.
  *
- * @param letters - Letter code of each ciphertext character, -1 for anything else.
  * @param order - Rank of each column, as `columnar` reads them.
  * @param characters - How many plaintext characters to read.
- * @param into - Where the letter codes go.
+ * @param buffers - The ciphertext and sample buffers shared by all orders.
+ * @param buffers.letters - Letter code of each ciphertext character, -1 for anything else.
+ * @param buffers.into - Where the letter codes go.
  * @returns {number} How many letter codes went into `into`.
  */
 function columnarSample(
-  letters: readonly number[],
   order: readonly number[],
   characters: number,
-  into: Uint8Array,
+  buffers: Readonly<{ letters: readonly number[]; into: Uint8Array }>,
 ): number {
+  const { letters, into } = buffers
   const columns = order.length
   const rows = Math.floor(letters.length / columns)
   const long = letters.length % columns
@@ -757,8 +765,9 @@ function columnarKeys(
         )
       : [options.keyLength]
   const into = new Uint8Array(SEARCH_CHARACTERS)
+  const buffers = { letters, into }
   const fitOf = (order: readonly number[], characters: number): number => {
-    const used = columnarSample(letters, order, characters, into)
+    const used = columnarSample(order, characters, buffers)
     return used < 4 ? -Infinity : score.total(into, used) / (used - 3)
   }
   const screened: Found[] = []
@@ -865,7 +874,7 @@ export function recoverKey(text: string, options: Readonly<KeyRecoveryOptions>):
   let found: Found[]
   if (cipher === 'substitution') found = substitutionKeys(codes, score)
   else if (cipher === 'columnar') found = columnarKeys(text, options, score)
-  else found = periodicKeys(codes, text, options, score)
+  else found = periodicKeys(text, options, { codes, score })
   const rank = (candidate: Readonly<Found>): number =>
     score.scoredBy === 'quadgrams'
       ? candidate.fit

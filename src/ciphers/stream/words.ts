@@ -7,6 +7,11 @@ import { readHex } from '../../core/block-mode.ts'
 /** Bytes in one keystream block of Salsa20 and ChaCha. */
 export const KEYSTREAM_BLOCK = 64
 
+export interface StreamOptions {
+  readonly nonce: Uint8Array
+  readonly counter?: number
+}
+
 /**
  * Rotate a 32-bit word left.
  *
@@ -90,28 +95,25 @@ export function checkCounter(counter: number, length: number, max: number): void
 /** What Salsa20 and ChaCha read besides the key: a nonce in hex and the first block counter. */
 export type NonceSettings = { nonce: string; counter: number }
 
+export type NonceOptions = { readonly nonce: Bytes; readonly counter: number }
+
 /**
  * Read the required `nonce` and the optional `counter` (default 0).
  *
  * @param options - The options passed to the cipher.
- * @param nonceBytes - Nonce length in bytes.
- * @param maxCounter - The largest block counter accepted.
- * @param counterRule - Why another counter is refused.
+ * @param limits - Nonce length in bytes, maximum counter and its validation message.
  * @returns {NonceSettings} The nonce as lowercase hex and the counter.
  */
 export function readNonceSettings(
   options: Readonly<CipherBaseOptions>,
-  nonceBytes: number,
-  maxCounter: number,
-  counterRule: string,
+  limits: Readonly<{ nonceBytes: number; maxCounter: number; counterRule: string }>,
 ): NonceSettings {
+  const { nonceBytes, maxCounter, counterRule } = limits
   if (options.nonce === undefined || options.nonce === '') throw new MissingOptionError('nonce')
-  const nonce = readHex(
-    options.nonce,
-    'nonce',
-    (digits) => digits === 2 * nonceBytes,
-    `must be ${2 * nonceBytes} hex digits (a ${8 * nonceBytes}-bit nonce)`,
-  )
+  const nonce = readHex(options.nonce, 'nonce', {
+    fits: (digits) => digits === 2 * nonceBytes,
+    rule: `must be ${2 * nonceBytes} hex digits (a ${8 * nonceBytes}-bit nonce)`,
+  })
   const counter = getOpt<unknown>(options, 'counter', 0)
   if (
     typeof counter !== 'number' ||

@@ -52,7 +52,7 @@ function transform(
     const layout = orientation(options)
     const squares = [keyedSquare(key, omit), keyedSquare(secondKey, omit)] as const
     const [from, to] = route(squares, layout, operation)
-    const output = pairs(text, operation, omit, 'two-square')
+    const output = pairs(text, operation, { omit, cipher: 'two-square' })
       .map((pair) => corners(pair, from, to))
       .join('')
     return {

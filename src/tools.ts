@@ -130,31 +130,15 @@ function refusalAtArgument(error: unknown, fields: readonly string[]): unknown {
   if (field === undefined || !fields.includes(field)) return error
   const issue: InputIssue =
     error instanceof MissingOptionError
-      ? missingIssue(error, field)
+      ? {
+          at: '',
+          problem: `must have required properties ${field}`,
+          missing: [field],
+          hint: error.hint,
+          line: error.message,
+        }
       : { at: argumentPointer(field, error.value), problem: error.reason, line: error.message }
   return new ToolInputError([error.message], [issue])
-}
-
-/**
- * A missing option as an issue, kept at its argument when it has a hint so the CLI prints it.
- *
- * @param error - The library refusal.
- * @param field - The argument it names.
- * @returns {InputIssue} The issue.
- */
-function missingIssue(
-  error: Pick<MissingOptionError, 'hint' | 'message'>,
-  field: string,
-): InputIssue {
-  if (error.hint !== undefined) {
-    return { at: `/${field}`, problem: `missing. ${error.hint}`, line: error.message }
-  }
-  return {
-    at: '',
-    problem: `must have required properties ${field}`,
-    missing: [field],
-    line: error.message,
-  }
 }
 
 /**

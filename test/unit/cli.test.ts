@@ -461,7 +461,7 @@ describe('CLI dashed text and stdin', () => {
     ).toBe('hello\n')
     expectRefusal(
       ['decode', 'zipcrypto', archive.stdout.trim()],
-      'Invalid arguments at --key: missing. Pass key, the password, or keys. Encrypted entries: a.txt (deflate, 5 bytes)',
+      'Invalid arguments: missing --key. Pass key, the password, or keys. Encrypted entries: a.txt (deflate, 5 bytes)',
     )
   })
 })

@@ -1954,6 +1954,21 @@ Co2B
       right: 'the fox the dog it SLEEPS soundly',
     }
 
+    const letters = { left: 'NOWHERE', right: 'NOW HERE!', tokens: 'letters' }
+    expect(onlyText((await call(letters)).content)).toContain(
+      '7 tokens against 7, cut as letters and compared exact: 7 equal',
+    )
+    expect(
+      onlyText(
+        (
+          await call({
+            ...letters,
+            rows: [{ operation: 'equal', left: { from: 0, to: 7 }, right: { from: 0, to: 7 } }],
+          })
+        ).content,
+      ),
+    ).toContain('The rows hold: they cover all 7 left and 7 right tokens')
+
     const joined = await call({
       left: "Don't re-cut.",
       right: 'Don’t re-cut!',
@@ -2020,21 +2035,21 @@ Co2B
       ].join('\n'),
     )
 
-    const long = Array.from({ length: 2_000 }, (_, index) => `w${index % 7}`).join(' ')
+    const long = Array.from({ length: 3_000 }, (_, index) => `w${index % 7}`).join(' ')
     const whole = {
       operation: 'replace',
-      left: { from: 0, to: 2_000 },
-      right: { from: 0, to: 2_000 },
+      left: { from: 0, to: 3_000 },
+      right: { from: 0, to: 3_000 },
     }
     expect(
       onlyText((await call({ left: long, right: long.toUpperCase(), rows: [whole] })).content),
     ).toBe(
-      'The rows hold: they cover all 2000 left and 2000 right tokens in order, and every equality checks out.',
+      'The rows hold: they cover all 3000 left and 3000 right tokens in order, and every equality checks out.',
     )
     const refused = await call({ left: long, right: long })
     expect(refused.isError).toBe(true)
     expect(onlyText(refused.content)).toContain(
-      'Too long to align: 2000 tokens against 2000 is 4004001 comparisons, over the 4000000 limit. Align one section at a time.',
+      'Too long to align: 3000 tokens against 3000 is 9006001 comparisons, over the 8000000 limit. Align one section at a time.',
     )
     const scattered = await call({
       left: Array.from({ length: 600 }, (_, index) => `same${index} left${index}`).join(' '),

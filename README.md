@@ -235,7 +235,7 @@ No hashing, no wallet keys, no base encodings. Hashes are [@agntn/hashes](https:
 
 ## ➕ Adding a cipher
 
-Want a seventy-sixth? Extend `Cipher` with `name()`, `info()`, `encode()` and `decode()`. Then `register('name', YourCipher)` and `create('name')` works. The walkthrough is at [Custom ciphers](https://ciphers.agntn.dev/guide/custom). Sending it here as a built-in? You'll need a vector from outside the code under test. [CONTRIBUTING.md](./CONTRIBUTING.md) has the rest.
+Room for one more? Extend `Cipher` with `name()`, `info()`, `encode()` and `decode()`. Then `register('name', YourCipher)` and `create('name')` works. The walkthrough is at [Custom ciphers](https://ciphers.agntn.dev/guide/custom). Sending it here as a built-in? You'll need a vector from outside the code under test. [CONTRIBUTING.md](./CONTRIBUTING.md) has the rest.
 
 ## 🛠️ Development
 

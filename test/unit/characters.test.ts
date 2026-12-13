@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { characterKinds, confusableSkeleton, inspectCharacters } from '../../src/core/characters.ts'
+import { characterName } from '../../src/core/character-name.ts'
 import {
   asciiLookalikes,
-  characterNames,
   confusablePrototypes,
   unicodeScripts,
 } from '../../src/core/confusables.ts'
@@ -57,6 +57,17 @@ describe('inspectCharacters', () => {
       sequence: '',
     })
     expect(listed('Za\u017C\u00F3\u0142\u0107 g\u0119\u015Bl\u0105 ja\u017A\u0144')).toEqual([])
+  })
+
+  it('names letters even when they look nothing like ASCII', () => {
+    const { characters } = inspectCharacters('ж\u0301한漢\u{20000}', { script: 'Latin' })
+    expect(characters.map(({ name }) => name)).toEqual([
+      'CYRILLIC SMALL LETTER ZHE',
+      'COMBINING ACUTE ACCENT',
+      'HANGUL SYLLABLE HAN',
+      'CJK UNIFIED IDEOGRAPH-6F22',
+      'CJK UNIFIED IDEOGRAPH-20000',
+    ])
   })
 
   it('tells the four kinds apart', () => {
@@ -243,16 +254,19 @@ describe('the Unicode tables', () => {
     }
   })
 
-  /* Names as UnicodeData.txt 17.0.0 has them, the first and the last entry included. */
-  it('unpacks the names', () => {
-    const names = characterNames()
-    expect(names.get(0)).toBe('NULL')
-    expect(names.get(0x85)).toBe('NEXT LINE (NEL)')
-    expect(names.get(0x200b)).toBe('ZERO WIDTH SPACE')
-    expect(names.get(0xff21)).toBe('FULLWIDTH LATIN CAPITAL LETTER A')
-    expect(names.get(0x1d7ff)).toBe('MATHEMATICAL MONOSPACE DIGIT NINE')
-    expect(names.get(0xe007f)).toBe('CANCEL TAG')
-    for (const name of names.values()) expect(name).toMatch(/^[A-Z0-9][A-Z0-9 ()-]*$/)
+  it('keeps control labels and stops at the edges of named ranges', () => {
+    expect(characterName(0)).toBe('NULL')
+    expect(characterName(0x85)).toBe('NEXT LINE (NEL)')
+    expect(characterName(0x200b)).toBe('ZERO WIDTH SPACE')
+    expect(characterName(0xff21)).toBe('FULLWIDTH LATIN CAPITAL LETTER A')
+    expect(characterName(0x1d7ff)).toBe('MATHEMATICAL MONOSPACE DIGIT NINE')
+    expect(characterName(0xe007f)).toBe('CANCEL TAG')
+    expect(characterName(0xd7a3)).toBe('HANGUL SYLLABLE HIH')
+    expect(characterName(0xd7a4)).toBeUndefined()
+    expect(characterName(0x18cfe)).toBeUndefined()
+    expect(characterName(0x18cff)).toBe('KHITAN SMALL SCRIPT CHARACTER-18CFF')
+    expect(characterName(0x33479)).toBe('CJK UNIFIED IDEOGRAPH-33479')
+    expect(characterName(0x3347a)).toBeUndefined()
   })
 
   it('knows every script name this runtime knows', () => {

@@ -2246,9 +2246,9 @@ Co2B
       [
         '3 of 3 characters are not what they seem, held against Cyrillic:',
         '',
-        '  U+0061 Latin character at 1',
-        '  U+0062 Latin character at 2',
-        '  U+0063 Latin character at 3',
+        '  U+0061 LATIN SMALL LETTER A at 1',
+        '  U+0062 LATIN SMALL LETTER B at 2',
+        '  U+0063 LATIN SMALL LETTER C at 3',
         '',
         'In order: U+0061 U+0062 U+0063',
       ].join('\n'),

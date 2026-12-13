@@ -98,32 +98,21 @@ describe('Ciphers MCP server', () => {
     }
   })
 
-  it('names the ciphers that read key and period as the registry declares them', () => {
-    for (const option of ['key', 'period'] as const) {
-      // The key lengths before `Required by` name the block ciphers too, and `des` sits inside
-      // `desx` and `triple-des`, so each clause is read alone and names match whole.
-      const requirements = OPTION_DESCRIPTIONS[option].split('Required by')[1] ?? ''
-      const [requiredClause = '', optionalClause = ''] = requirements.split(';')
-      const named = (clause: string) =>
-        builtinCiphers.filter((name) =>
-          new RegExp(String.raw`(?<![\w-])${name}(?![\w-])`).test(clause),
-        )
-      const declared = (required: boolean) =>
-        builtinCiphers.filter((name) =>
-          create(name)
-            .info()
-            .options.some((entry) => entry.name === option && entry.required === required),
-        )
-      expect(named(requiredClause)).toEqual(declared(true))
-      expect(named(optionalClause)).toEqual(declared(false))
+  it('distinguishes required and optional keys and periods in cipher help', async () => {
+    const client = await connectTestClient()
+    const describeCipher = async (cipher: string) => {
+      const result = await client.callTool({ name: 'ciphers_info', arguments: { cipher } })
+      return onlyText(result.content)
     }
-  })
-
-  it('gives every block cipher its hex key length', () => {
-    const [lengths = ''] = OPTION_DESCRIPTIONS.key.split('. Required by')
-    const named = (name: string) => new RegExp(String.raw`(?<![\w-])${name}(?![\w-])`).test(lengths)
-    const block = builtinCiphers.filter((name) => create(name).info().category === 'block')
-    expect(block.filter((name) => !named(name))).toEqual([])
+    const alberti = await describeCipher('alberti')
+    expect(alberti).toContain('key (string, required)')
+    expect(alberti).toMatch(/period \(\w+, required\)/)
+    const bifid = await describeCipher('bifid')
+    expect(bifid).toContain('key (string, default=')
+    expect(bifid).toMatch(/period \(\w+, default=5\)/)
+    expect(await describeCipher('aes-cbc')).toContain(
+      'iv (string, required): Initialization vector, 32 hex digits',
+    )
   })
 
   it('executes encode and decode through the protocol', async () => {

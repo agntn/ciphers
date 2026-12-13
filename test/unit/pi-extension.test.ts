@@ -78,12 +78,20 @@ describe('Pi extension', () => {
     ])
   })
 
-  it('gives every block and stream cipher its own encode guideline', () => {
-    const guidelines = getTool('ciphers_encode').promptGuidelines ?? []
-    const keyed = builtinCiphers.filter((name) => create(name).info().category !== 'classical')
-    expect(keyed.filter((name) => !guidelines.some((line) => line.includes(`(${name})`)))).toEqual(
-      [],
-    )
+  it('keeps key formats in cipher help rather than the prompt', async () => {
+    const prompt = ['ciphers_encode', 'ciphers_decode']
+      .flatMap((name) => getTool(name).promptGuidelines ?? [])
+      .join('\n')
+    expect(prompt).toContain('ciphers_info')
+    const info = getTool('ciphers_info')
+    for (const cipher of builtinCiphers) {
+      if (create(cipher).info().category === 'classical') continue
+      expect(prompt).not.toContain(`(${cipher})`)
+      const result = await info.execute('info', { cipher })
+      expect(result.content[0]?.text, cipher).toMatch(
+        /key \(string, [^)]+\): .*(hex digits|passphrase|password)/,
+      )
+    }
   })
 
   it('renders the results whose width the tool cannot bound', () => {

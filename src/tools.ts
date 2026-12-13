@@ -1319,9 +1319,10 @@ export const zeroWidthHideTool = defineCipherTool({
   },
   execute: async (params, context) => {
     const result = formatZeroWidthHide(await loadLibrary(), params)
+    const host = context.host as CliHost | undefined
     /** `runCli` counts the cover's last newline as its own. */
     const [block] = result.content
-    if (block?.text.endsWith('\n') && (context.host as CliHost | undefined)?.cli) {
+    if (host?.cli && !host.json && block?.text.endsWith('\n')) {
       block.text += '\n'
     }
     return answer(result)

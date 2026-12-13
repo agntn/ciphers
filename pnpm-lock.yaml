@@ -60,10 +60,10 @@ catalogs:
       specifier: 0.1.0
       version: 0.1.0
     '@earendil-works/pi-coding-agent':
-      specifier: latest
+      specifier: 1.7.0
       version: 1.7.0
     '@earendil-works/pi-tui':
-      specifier: latest
+      specifier: 1.7.0
       version: 1.7.0
     '@iconify-json/lucide':
       specifier: 1.2.151
@@ -87,7 +87,7 @@ catalogs:
       specifier: 18.4.12
       version: 18.4.12
     '@types/node':
-      specifier: latest
+      specifier: 26.6.11
       version: 26.6.11
     ai:
       specifier: 7.0.183

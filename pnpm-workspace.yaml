@@ -40,8 +40,8 @@ catalogs:
     zod: 4.6.7
   dev:
     '@agntn/ox': 0.1.0
-    '@earendil-works/pi-coding-agent': latest
-    '@earendil-works/pi-tui': latest
+    '@earendil-works/pi-coding-agent': 1.7.0
+    '@earendil-works/pi-tui': 1.7.0
     '@iconify-json/lucide': 1.2.151
     '@iconify-json/simple-icons': 1.2.101
     '@iconify-json/vscode-icons': 1.2.96
@@ -49,7 +49,7 @@ catalogs:
     '@nuxt/content': 3.17.0
     '@nuxt/ui': 4.13.1
     '@oh-my-pi/pi-coding-agent': 18.4.12
-    '@types/node': latest
+    '@types/node': 26.6.11
     ai: 7.0.183
     obuild: 0.4.45
     shiki: 4.6.0

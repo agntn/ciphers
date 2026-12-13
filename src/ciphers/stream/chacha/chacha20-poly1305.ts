@@ -52,22 +52,19 @@ function macData(aad: Bytes, ciphertext: Bytes): number[] {
  *
  * @param data - Plaintext to encrypt, or ciphertext with the tag at its end to decrypt.
  * @param key - 32 key bytes.
- * @param operation - Which way to go.
- * @param nonce - 12 bytes, never used twice under one key.
- * @param aad - Associated data: authenticated, not encrypted, not part of the output.
+ * @param options - Operation, unique 12-byte nonce and associated data to authenticate but not encrypt.
  * @returns {number[]} Ciphertext and tag, or the plaintext.
  * @throws {CipherError} When the ciphertext is shorter than a tag or the tag does not match.
  */
 export function chacha20Poly1305(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  nonce: Bytes,
-  aad: Bytes,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; nonce: Bytes; aad: Bytes }>,
 ): number[] {
+  const { operation, nonce, aad } = options
   const macKey = chachaBlock(key, 0, nonce).slice(0, 32)
   if (operation === 'encrypt') {
-    const ciphertext = chacha20Xor(data, key, nonce, 1)
+    const ciphertext = chacha20Xor(data, key, { nonce, counter: 1 })
     return [...ciphertext, ...poly1305(macData(aad, ciphertext), macKey)]
   }
   if (data.length < TAG_BYTES) {
@@ -84,20 +81,21 @@ export function chacha20Poly1305(
       '[chacha20-poly1305] Tag does not match: wrong key, nonce or aad, or the ciphertext was changed',
     )
   }
-  return chacha20Xor(ciphertext, key, nonce, 1)
+  return chacha20Xor(ciphertext, key, { nonce, counter: 1 })
 }
 
 type Chacha20Poly1305Settings = { nonce: string; aad: string }
 
 function readSettings(options: Readonly<CipherBaseOptions>): Chacha20Poly1305Settings {
   if (options.nonce === undefined || options.nonce === '') throw new MissingOptionError('nonce')
-  const nonce = readHex(
-    options.nonce,
-    'nonce',
-    (digits) => digits === 24,
-    'must be 24 hex digits (a 96-bit nonce)',
-  )
-  const aad = readHex(getOpt(options, 'aad', ''), 'aad', () => true, 'must be whole bytes of hex')
+  const nonce = readHex(options.nonce, 'nonce', {
+    fits: (digits) => digits === 24,
+    rule: 'must be 24 hex digits (a 96-bit nonce)',
+  })
+  const aad = readHex(getOpt(options, 'aad', ''), 'aad', {
+    fits: () => true,
+    rule: 'must be whole bytes of hex',
+  })
   return { nonce, aad }
 }
 
@@ -109,8 +107,12 @@ const CHACHA20_POLY1305: BlockMode<Chacha20Poly1305Settings> = {
   keyDigits: [64],
   keyError: 'must be 64 hex digits (a 256-bit ChaCha20 key)',
   settings: readSettings,
-  run: (data, key, operation, settings) =>
-    chacha20Poly1305(data, key, operation, fromHex(settings.nonce), fromHex(settings.aad)),
+  run: (data, key, { operation, settings }) =>
+    chacha20Poly1305(data, key, {
+      operation,
+      nonce: fromHex(settings.nonce),
+      aad: fromHex(settings.aad),
+    }),
 }
 
 export class ChaCha20Poly1305 extends Cipher {

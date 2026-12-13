@@ -168,17 +168,16 @@ function algorithmById(id: number | undefined): Algorithm {
  * CFB with a zero IV and no resync, as SEIPD and encrypted session keys use it.
  *
  * @param algorithm - The block cipher.
- * @param key - Its key.
  * @param data - Any number of bytes.
- * @param operation - Encrypt or decrypt.
+ * @param options - Key and direction.
  * @returns {number[]} As many bytes as `data`.
  */
 function cfb(
   algorithm: Algorithm,
-  key: Bytes,
   data: Bytes,
-  operation: 'encrypt' | 'decrypt',
+  options: { readonly key: Bytes; readonly operation: 'encrypt' | 'decrypt' },
 ): number[] {
+  const { key, operation } = options
   const encrypt = algorithm.block(key, 'encrypt')
   const output: number[] = []
   let previous: Bytes = Array.from<number>({ length: algorithm.blockSize }).fill(0)
@@ -288,7 +287,10 @@ function sessionKey(skesk: Skesk, passphrase: Bytes): SessionKey | undefined {
   const derived = deriveKey(skesk.s2k, passphrase, skesk.algorithm.keySize)
   if (skesk.aead) return sealedSessionKey(skesk, skesk.aead, derived)
   if (skesk.encryptedKey.length === 0) return { algorithm: skesk.algorithm, key: derived }
-  const [id, ...key] = cfb(skesk.algorithm, derived, skesk.encryptedKey, 'decrypt')
+  const [id, ...key] = cfb(skesk.algorithm, skesk.encryptedKey, {
+    key: derived,
+    operation: 'decrypt',
+  })
   const algorithm = ALGORITHMS.find((candidate) => candidate.id === id)
   return algorithm?.keySize === key.length ? { algorithm, key } : undefined
 }
@@ -319,14 +321,12 @@ function sealedSessionKey(
           ),
         ]
       : derived
-  const key = openSealed(
-    aead.mode,
-    skesk.algorithm.block,
-    kek,
-    aead.nonce,
-    head,
-    skesk.encryptedKey,
-  )
+  const key = openSealed(aead.mode, skesk.encryptedKey, {
+    cipher: skesk.algorithm.block,
+    key: kek,
+    nonce: aead.nonce,
+    aad: head,
+  })
   return key && { key }
 }
 
@@ -344,7 +344,7 @@ function decryptData(
   key: Bytes,
 ): Opened | 'wrong key' | 'changed' {
   const size = algorithm.blockSize
-  const plain = cfb(algorithm, key, body.slice(1), 'decrypt')
+  const plain = cfb(algorithm, body.slice(1), { key, operation: 'decrypt' })
   if (plain.length < size + 2 + MDC_LENGTH) {
     throw new CipherError('The encrypted data packet is too short to hold its prefix and MDC')
   }
@@ -674,7 +674,10 @@ function readRandom(options: Readonly<CipherBaseOptions>, name: string, size: nu
   const value = options[name]
   if (value === undefined || value === '') return [...crypto.getRandomValues(new Uint8Array(size))]
   return fromHex(
-    readHex(value, name, (digits) => digits === 2 * size, `must be ${2 * size} hex digits`),
+    readHex(value, name, {
+      fits: (digits) => digits === 2 * size,
+      rule: `must be ${2 * size} hex digits`,
+    }),
   )
 }
 
@@ -706,7 +709,7 @@ function encryptMessage(data: Bytes, passphrase: Bytes, settings: EncodeSettings
   const plain = [...covered, ...sha1(Uint8Array.from(covered))]
   return [
     ...writePacket(TAG.skesk, [4, algorithm.id, ...writeS2k(s2k)]),
-    ...writePacket(TAG.seipd, [1, ...cfb(algorithm, key, plain, 'encrypt')]),
+    ...writePacket(TAG.seipd, [1, ...cfb(algorithm, plain, { key, operation: 'encrypt' })]),
   ]
 }
 
@@ -714,19 +717,16 @@ function encryptMessage(data: Bytes, passphrase: Bytes, settings: EncodeSettings
  * The result options, which `encode` takes back to write the same message.
  *
  * @param passphrase - The passphrase as passed.
- * @param algorithm - The algorithm of the data.
- * @param s2k - The S2K of the passphrase packet.
- * @param prefix - The random first block, empty for AEAD data, which has none.
  * @param bytes - What the plain side was.
+ * @param options - Algorithm, S2K and random prefix (empty for AEAD).
  * @returns {Record<string, unknown>} The result options.
  */
 function resultOptions(
   passphrase: string,
-  algorithm: Algorithm,
-  s2k: Readonly<S2k>,
-  prefix: Bytes,
   bytes: PlainBytes,
+  options: { readonly algorithm: Algorithm; readonly s2k: Readonly<S2k>; readonly prefix: Bytes },
 ): Record<string, unknown> {
+  const { algorithm, s2k, prefix } = options
   return {
     key: passphrase,
     algorithm: algorithm.name,
@@ -827,7 +827,11 @@ export class OpenPgp extends Cipher {
         text: armor.encode(Uint8Array.from(message), { label: 'MESSAGE', checksum: true }),
         cipher: 'openpgp',
         operation: 'encode',
-        options: resultOptions(passphrase, settings.algorithm, s2k, settings.prefix, bytes),
+        options: resultOptions(passphrase, bytes, {
+          algorithm: settings.algorithm,
+          s2k,
+          prefix: settings.prefix,
+        }),
       }
     } catch (e) {
       throw prefixed(e)
@@ -844,13 +848,11 @@ export class OpenPgp extends Cipher {
         cipher: 'openpgp',
         operation: 'decode',
         options: {
-          ...resultOptions(
-            passphrase,
-            decrypted.algorithm,
-            decrypted.skesk.s2k,
-            decrypted.prefix,
-            bytes,
-          ),
+          ...resultOptions(passphrase, bytes, {
+            algorithm: decrypted.algorithm,
+            s2k: decrypted.skesk.s2k,
+            prefix: decrypted.prefix,
+          }),
           ...(decrypted.aead !== undefined && { aead: decrypted.aead }),
           ...(decrypted.compression !== undefined && { compression: decrypted.compression }),
           ...(decrypted.filename !== '' && { filename: decrypted.filename }),

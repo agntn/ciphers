@@ -98,16 +98,23 @@ function keySchedule(key: Bytes): number[] {
   return k
 }
 
+interface MarsTables {
+  readonly k: readonly number[]
+  readonly s: readonly number[]
+}
+
 /**
  * The E-function of the core rounds: one 32-bit word and two keys in, three words out.
  *
  * @param input - The source word of the round.
- * @param k1 - The additive key word.
- * @param k2 - The multiplicative key word.
- * @param s - The S-box.
+ * @param round - The core round, starting at zero.
+ * @param tables - The expanded key and S-box.
  * @returns {[number, number, number]} `l`, `m` and `r` in the paper's names.
  */
-function e(input: number, k1: number, k2: number, s: readonly number[]): [number, number, number] {
+function e(input: number, round: number, tables: MarsTables): [number, number, number] {
+  const { k, s } = tables
+  const k1 = k[2 * round + 4]!
+  const k2 = k[2 * round + 5]!
   const m = (input + k1) >>> 0
   const r = rotl(Math.imul(rotl(input, 13), k2), 10)
   const l = rotl(s[m & 0x1ff]! ^ rotl(r, 27) ^ r, r)
@@ -119,11 +126,11 @@ function e(input: number, k1: number, k2: number, s: readonly number[]): [number
  * sixteen keyed core rounds, eight backwards mixing rounds and key subtraction.
  *
  * @param d - Four little-endian words, A first.
- * @param k - The 40 expanded key words.
- * @param s - The S-box.
+ * @param tables - The 40 expanded key words and S-box.
  * @returns {number[]} The four output words, A first.
  */
-function encryptBlock(d: readonly number[], k: readonly number[], s: readonly number[]): number[] {
+function encryptBlock(d: readonly number[], tables: MarsTables): number[] {
+  const { k, s } = tables
   let [a, b, c, x] = d.map((word, i) => (word + k[i]!) >>> 0) as [number, number, number, number]
   for (let i = 0; i < 8; i++) {
     b = ((b ^ s[a & 0xff]!) + s[256 + ((a >>> 8) & 0xff)]!) >>> 0
@@ -135,7 +142,7 @@ function encryptBlock(d: readonly number[], k: readonly number[], s: readonly nu
     ;[a, b, c, x] = [b, c, x, a]
   }
   for (let i = 0; i < 16; i++) {
-    const [l, m, r] = e(a, k[2 * i + 4]!, k[2 * i + 5]!, s)
+    const [l, m, r] = e(a, i, tables)
     c = (c + m) >>> 0
     if (i < 8) {
       b = (b + l) >>> 0
@@ -161,11 +168,11 @@ function encryptBlock(d: readonly number[], k: readonly number[], s: readonly nu
  * The inverse of `encryptBlock`, step by step from the end.
  *
  * @param d - Four little-endian words, A first.
- * @param k - The 40 expanded key words.
- * @param s - The S-box.
+ * @param tables - The 40 expanded key words and S-box.
  * @returns {number[]} The four plaintext words, A first.
  */
-function decryptBlock(d: readonly number[], k: readonly number[], s: readonly number[]): number[] {
+function decryptBlock(d: readonly number[], tables: MarsTables): number[] {
+  const { k, s } = tables
   let [a, b, c, x] = d.map((word, i) => (word + k[36 + i]!) >>> 0) as [
     number,
     number,
@@ -185,7 +192,7 @@ function decryptBlock(d: readonly number[], k: readonly number[], s: readonly nu
   }
   for (let i = 15; i >= 0; i--) {
     ;[a, b, c, x] = [rotl(x, 19), a, b, c]
-    const [l, m, r] = e(a, k[2 * i + 4]!, k[2 * i + 5]!, s)
+    const [l, m, r] = e(a, i, tables)
     c = (c - m) >>> 0
     if (i < 8) {
       b = (b - l) >>> 0
@@ -220,8 +227,7 @@ function decryptBlock(d: readonly number[], k: readonly number[], s: readonly nu
  * @returns {number[]} The transformed blocks.
  */
 export function marsEcb(data: Bytes, key: Bytes, operation: 'encrypt' | 'decrypt'): number[] {
-  const s = marsSbox()
-  const k = keySchedule(key)
+  const tables = { s: marsSbox(), k: keySchedule(key) }
   const crypt = operation === 'encrypt' ? encryptBlock : decryptBlock
   const output: number[] = []
   for (let offset = 0; offset < data.length; offset += BLOCK_SIZE) {
@@ -233,7 +239,7 @@ export function marsEcb(data: Bytes, key: Bytes, operation: 'encrypt' | 'decrypt
           (data[offset + i + 3]! << 24)) >>>
         0,
     )
-    for (const word of crypt(words, k, s)) {
+    for (const word of crypt(words, tables)) {
       output.push(word & 0xff, (word >>> 8) & 0xff, (word >>> 16) & 0xff, word >>> 24)
     }
   }
@@ -247,7 +253,7 @@ const MARS: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: /* @__PURE__ */ Array.from({ length: 11 }, (_, i) => 32 + 8 * i),
   keyError: 'must be 32 to 112 hex digits in steps of 8 (a MARS key of 4 to 14 words)',
-  run: marsEcb,
+  run: (data, key, { operation }) => marsEcb(data, key, operation),
 }
 
 export class Mars extends BlockCipher {

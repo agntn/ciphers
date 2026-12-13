@@ -21,16 +21,15 @@ export type RijndaelBlockSize = (typeof RIJNDAEL_BLOCK_SIZES)[number]
  *
  * @param data - Whole blocks to transform.
  * @param key - 16, 20, 24, 28 or 32 key bytes.
- * @param operation - Encrypt or decrypt.
- * @param blockSize - Bytes per block: 16, 20, 24, 28 or 32.
+ * @param options - Direction and bytes per block: 16, 20, 24, 28 or 32.
  * @returns {number[]} The transformed blocks.
  */
 export function rijndaelEcb(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  blockSize: number,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; blockSize: number }>,
 ): number[] {
+  const { operation, blockSize } = options
   const cipher = blockEcb(
     (bytes, direction) => rijndaelBlock(bytes, blockSize, direction),
     blockSize,
@@ -63,7 +62,8 @@ function rijndaelMode(blockSize: RijndaelBlockSize): BlockMode<RijndaelSettings>
     keyDigits: [32, 40, 48, 56, 64],
     keyError: 'must be 32, 40, 48, 56 or 64 hex digits (a 128 to 256-bit Rijndael key)',
     settings: () => ({ blockSize }),
-    run: (data, key, operation) => rijndaelEcb(data, key, operation, blockSize / 8),
+    run: (data, key, { operation }) =>
+      rijndaelEcb(data, key, { operation, blockSize: blockSize / 8 }),
   }
 }
 

@@ -18,14 +18,13 @@ const CHACHA20: BlockMode<NonceSettings> = {
   keyDigits: [64],
   keyError: 'must be 64 hex digits (a 256-bit ChaCha20 key)',
   settings: (options) =>
-    readNonceSettings(
-      options,
-      12,
-      CHACHA_MAX_COUNTER,
-      'must be a whole number from 0 to 4294967295 (a 32-bit block counter)',
-    ),
-  run: (data, key, _operation, settings) =>
-    chacha20Xor(data, key, fromHex(settings.nonce), settings.counter),
+    readNonceSettings(options, {
+      nonceBytes: 12,
+      maxCounter: CHACHA_MAX_COUNTER,
+      counterRule: 'must be a whole number from 0 to 4294967295 (a 32-bit block counter)',
+    }),
+  run: (data, key, { settings }) =>
+    chacha20Xor(data, key, { nonce: fromHex(settings.nonce), counter: settings.counter }),
 }
 
 export class ChaCha20 extends Cipher {

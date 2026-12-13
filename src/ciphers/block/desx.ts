@@ -38,7 +38,7 @@ const DESX: BlockMode = {
   keyDigits: [48],
   keyError:
     'must be 48 hex digits (a DES key, then the input and the output whitening key, 16 digits each)',
-  run: desxEcb,
+  run: (data, key, { operation }) => desxEcb(data, key, operation),
 }
 
 export class Desx extends BlockCipher {

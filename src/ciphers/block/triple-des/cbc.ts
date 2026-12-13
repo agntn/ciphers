@@ -22,8 +22,8 @@ const TRIPLE_DES_CBC: BlockMode = {
   keyDigits: [32, 48],
   keyError: 'must be 32 or 48 hex digits (a two-key or three-key Triple DES key)',
   settings: (options) => ({ iv: readIv(options, BLOCK_SIZE) }),
-  run: (data, key, operation, settings) =>
-    tripleDesCbc(data, key, operation, fromHex(settings.iv!)),
+  run: (data, key, { operation, settings }) =>
+    tripleDesCbc(data, key, { operation, iv: fromHex(settings.iv!) }),
 }
 
 export class TripleDesCbc extends BlockCipher {

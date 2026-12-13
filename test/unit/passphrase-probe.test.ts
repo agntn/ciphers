@@ -144,7 +144,9 @@ describe('probePassphrase', () => {
 
 describe('formatPassphraseProbe', () => {
   it('writes the hits against the count chance gives', () => {
-    expect(formatPassphraseProbe(library, OPENSSL[0][2], 'secret').content[0]?.text).toBe(
+    expect(
+      formatPassphraseProbe(library, { text: OPENSSL[0][2], key: 'secret' }).content[0]?.text,
+    ).toBe(
       [
         'Passphrase probe (salt 07616403b897094e, 1 block, 9 tries: digests md5, sha1, sha256 × keyLength 128, 192, 256 × iterations 1):',
         'Padding held in 1 of 9 tries, about 0.035 expected by chance. Most printable first:',
@@ -157,7 +159,9 @@ describe('formatPassphraseProbe', () => {
   })
 
   it('says what else a blob without hits can be', () => {
-    expect(formatPassphraseProbe(library, OPENSSL[0][2], 'wrong').content[0]?.text).toContain(
+    expect(
+      formatPassphraseProbe(library, { text: OPENSSL[0][2], key: 'wrong' }).content[0]?.text,
+    ).toContain(
       'Padding held in none of 9 tries (about 0.035 expected by chance): a wrong passphrase, settings outside this grid, or not this format. openssl enc -pbkdf2',
     )
   })
@@ -168,7 +172,9 @@ describe('formatPassphraseProbe', () => {
       key: 'secret',
       salt: '0123456789abcdef',
     }).text
-    const text = formatPassphraseProbe(library, blob, 'secret', {
+    const text = formatPassphraseProbe(library, {
+      text: blob,
+      key: 'secret',
       digests: ['md5'],
       keyLengths: [256],
     }).content[0]?.text
@@ -189,7 +195,9 @@ describe('formatPassphraseProbe', () => {
       const list = name === 'digests' ? Array.from({ length: limit + 1 }, () => 'md5') : []
       const numbers = Array.from({ length: limit + 1 }, (_, index) => 128 + 32 * (index % 29))
       expect(() =>
-        formatPassphraseProbe(library, OPENSSL[0][2], 'secret', {
+        formatPassphraseProbe(library, {
+          text: OPENSSL[0][2],
+          key: 'secret',
           [name]: name === 'digests' ? list : numbers,
         }),
       ).toThrow(`Invalid option ${name}=${limit + 1}: must list at most ${limit} values`)

@@ -113,7 +113,10 @@ function readSalt(options: Readonly<CipherBaseOptions>): Bytes {
     return [...crypto.getRandomValues(new Uint8Array(SALT_SIZE))]
   }
   return fromHex(
-    readHex(options.salt, 'salt', (digits) => digits === 2 * SALT_SIZE, 'must be 16 hex digits'),
+    readHex(options.salt, 'salt', {
+      fits: (digits) => digits === 2 * SALT_SIZE,
+      rule: 'must be 16 hex digits',
+    }),
   )
 }
 
@@ -122,15 +125,13 @@ function readSalt(options: Readonly<CipherBaseOptions>): Bytes {
  *
  * @param passphrase - The passphrase, hashed as UTF-8.
  * @param salt - The 8-byte salt.
- * @param settings - Digest and iterations.
- * @param length - Bytes to derive.
+ * @param settings - Digest, iterations and number of bytes to derive.
  * @returns {Bytes} The derived bytes.
  */
 export function deriveKeyStream(
   passphrase: string,
   salt: Bytes,
-  settings: Readonly<Pick<PassphraseSettings, 'digest' | 'iterations'>>,
-  length: number,
+  settings: Readonly<Pick<PassphraseSettings, 'digest' | 'iterations'> & { length: number }>,
 ): Bytes {
   const Hasher = DIGESTS[settings.digest]
   return [
@@ -139,7 +140,7 @@ export function deriveKeyStream(
       new TextEncoder().encode(passphrase),
       Uint8Array.from(salt),
       settings.iterations,
-      length,
+      settings.length,
     ),
   ]
 }
@@ -150,7 +151,11 @@ function deriveKey(
   settings: Readonly<PassphraseSettings>,
 ): { key: Bytes; iv: Bytes } {
   const keyBytes = settings.keyLength / 8
-  const derived = deriveKeyStream(passphrase, salt, settings, keyBytes + BLOCK_SIZE)
+  const derived = deriveKeyStream(passphrase, salt, {
+    digest: settings.digest,
+    iterations: settings.iterations,
+    length: keyBytes + BLOCK_SIZE,
+  })
   return { key: derived.slice(0, keyBytes), iv: derived.slice(keyBytes) }
 }
 
@@ -189,16 +194,15 @@ export function readSaltedCiphertext(text: string): { salt: Bytes; body: Bytes }
  *
  * @param passphrase - The passphrase as passed.
  * @param salt - The 8-byte salt.
- * @param bytes - What the plain side was.
- * @param settings - Digest, key length and iterations.
+ * @param options - The plain byte format, digest, key length and iterations.
  * @returns {Record<string, unknown>} The result options.
  */
 function resultOptions(
   passphrase: string,
   salt: Bytes,
-  bytes: PlainBytes,
-  settings: Readonly<PassphraseSettings>,
+  options: Readonly<{ bytes: PlainBytes; settings: Readonly<PassphraseSettings> }>,
 ): Record<string, unknown> {
+  const { bytes, settings } = options
   return {
     key: passphrase,
     mode: 'cbc',
@@ -274,12 +278,12 @@ export class AesPassphrase extends Cipher {
       const salt = readSalt(options)
       const { key, iv } = deriveKey(passphrase, salt, settings)
       const plaintext = pad(readPlaintext('aes-passphrase', text, bytes), BLOCK_SIZE)
-      const ciphertext = aesCbc(plaintext, key, 'encrypt', iv)
+      const ciphertext = aesCbc(plaintext, key, { operation: 'encrypt', iv })
       return {
         text: base64.encode(Uint8Array.from([...MAGIC, ...salt, ...ciphertext])),
         cipher: 'aes-passphrase',
         operation: 'encode',
-        options: resultOptions(passphrase, salt, bytes, settings),
+        options: resultOptions(passphrase, salt, { bytes, settings }),
       }
     } catch (e) {
       throw normalizeError(e, 'aes-passphrase')
@@ -293,7 +297,7 @@ export class AesPassphrase extends Cipher {
       const bytes = readBytes(options)
       const { salt, body } = readSaltedCiphertext(text)
       const { key, iv } = deriveKey(passphrase, salt, settings)
-      const decrypted = aesCbc(body, key, 'decrypt', iv)
+      const decrypted = aesCbc(body, key, { operation: 'decrypt', iv })
       let plaintext: Bytes
       try {
         plaintext = unpad(
@@ -309,7 +313,7 @@ export class AesPassphrase extends Cipher {
         text: writePlaintext('aes-passphrase', plaintext, bytes),
         cipher: 'aes-passphrase',
         operation: 'decode',
-        options: resultOptions(passphrase, salt, bytes, settings),
+        options: resultOptions(passphrase, salt, { bytes, settings }),
       }
     } catch (e) {
       throw normalizeError(e, 'aes-passphrase')

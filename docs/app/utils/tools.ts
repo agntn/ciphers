@@ -98,7 +98,7 @@ export function periodText(
   language?: "en" | "pl" | "ja",
   maxPeriod?: number,
 ): string {
-  return formatPeriodEstimate(LIBRARY, text, language, maxPeriod).content[0]!.text;
+  return formatPeriodEstimate(LIBRARY, { text, lang: language, maxPeriod }).content[0]!.text;
 }
 
 /**

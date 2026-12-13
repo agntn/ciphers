@@ -168,7 +168,7 @@ const SM4: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32],
   keyError: 'must be 32 hex digits (a 128-bit SM4 key)',
-  run: sm4Ecb,
+  run: (data, key, { operation }) => sm4Ecb(data, key, operation),
 }
 
 export class Sm4 extends BlockCipher {

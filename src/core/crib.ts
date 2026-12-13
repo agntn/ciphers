@@ -166,23 +166,27 @@ function knownKey(
   return key
 }
 
+interface CribScoring {
+  readonly ciphertexts: readonly (readonly number[])[]
+  readonly source: number
+  readonly logs: readonly number[]
+  readonly key: ReadonlyArray<number | undefined>
+}
+
 /**
  * The summed log probability one key byte gives the other ciphertexts at one position.
  *
- * @param ciphertexts - The ciphertexts as bytes.
- * @param source - The ciphertext the crib sits in, which reveals nothing about itself.
  * @param position - The byte position.
  * @param keyByte - The key byte the crib implies there.
- * @param logs - `byteLog` of every byte value, in the plaintexts' language.
+ * @param scoring - The ciphertexts, source message and byte log probabilities.
  * @returns {readonly [sum: number, count: number]} The sum and how many ciphertexts reach it.
  */
 function revealedLogs(
-  ciphertexts: readonly (readonly number[])[],
-  source: number,
   position: number,
   keyByte: number,
-  logs: readonly number[],
+  scoring: CribScoring,
 ): readonly [sum: number, count: number] {
+  const { ciphertexts, source, logs } = scoring
   let sum = 0
   let count = 0
   for (let message = 0; message < ciphertexts.length; message++) {
@@ -197,33 +201,28 @@ function revealedLogs(
 /**
  * Score of the crib at one place; nothing when it reveals nothing, contradicts or repeats the key.
  *
- * @param ciphertexts - The ciphertexts as bytes.
  * @param crib - The crib as bytes.
- * @param key - The known key.
- * @param place - The ciphertext and offset the crib is tried at.
- * @param place.message - The ciphertext.
- * @param place.offset - The first byte.
- * @param logs - `byteLog` of every byte value, in the plaintexts' language.
+ * @param offset - The first byte of the crib in the source message.
+ * @param scoring - The source message, ciphertexts, known key and byte log probabilities.
  * @returns {number | undefined} The mean log probability of the revealed bytes.
  */
 function placementScore(
-  ciphertexts: readonly (readonly number[])[],
   crib: readonly number[],
-  key: ReadonlyArray<number | undefined>,
-  place: Readonly<{ message: number; offset: number }>,
-  logs: readonly number[],
+  offset: number,
+  scoring: CribScoring,
 ): number | undefined {
-  const source = ciphertexts[place.message]!
+  const { ciphertexts, key } = scoring
+  const source = ciphertexts[scoring.source]!
   let total = 0
   let revealed = 0
   let fresh = false
   for (let at = 0; at < crib.length; at++) {
-    const position = place.offset + at
+    const position = offset + at
     const keyByte = source[position]! ^ crib[at]!
     const fixed = key[position]
     if (fixed !== undefined && fixed !== keyByte) return undefined
     fresh ||= fixed === undefined
-    const [sum, count] = revealedLogs(ciphertexts, place.message, position, keyByte, logs)
+    const [sum, count] = revealedLogs(position, keyByte, scoring)
     total += sum
     revealed += count
   }
@@ -260,21 +259,23 @@ function placementReveals(
  *
  * @param ciphertexts - The ciphertexts as bytes.
  * @param crib - The crib as bytes.
- * @param key - The known key.
- * @param language - Language the plaintexts read in.
+ * @param options - The known key and plaintext language.
+ * @param options.key - The known key.
+ * @param options.language - Language the plaintexts read in.
  * @returns {Array<{ message: number; offset: number; score: number }>} The places that score.
  */
 function rankPlacements(
   ciphertexts: readonly (readonly number[])[],
   crib: readonly number[],
-  key: ReadonlyArray<number | undefined>,
-  language: FrequencyLanguage,
+  options: Readonly<{ key: ReadonlyArray<number | undefined>; language: FrequencyLanguage }>,
 ): Array<{ message: number; offset: number; score: number }> {
+  const { key, language } = options
   const logs = Array.from({ length: 256 }, (_, byte) => byteLog(byte, language))
   const ranked: Array<{ message: number; offset: number; score: number }> = []
   ciphertexts.forEach((bytes, message) => {
+    const scoring = { ciphertexts, source: message, key, logs }
     for (let offset = 0; offset + crib.length <= bytes.length; offset++) {
-      const score = placementScore(ciphertexts, crib, key, { message, offset }, logs)
+      const score = placementScore(crib, offset, scoring)
       if (score !== undefined) ranked.push({ message, offset, score })
     }
   })
@@ -329,7 +330,7 @@ export function dragCrib(
   const { cribBytes, language, limit } = readOptions(ciphertexts, options)
   const bytes = ciphertexts.map((digits, index) => readCiphertext(digits, index))
   const key = knownKey(bytes, options.known ?? [])
-  const ranked = cribBytes.length === 0 ? [] : rankPlacements(bytes, cribBytes, key, language)
+  const ranked = cribBytes.length === 0 ? [] : rankPlacements(bytes, cribBytes, { key, language })
   return {
     language,
     total: ranked.length,

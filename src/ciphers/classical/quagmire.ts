@@ -79,16 +79,15 @@ function indicatorUnder(options: Readonly<CipherBaseOptions>): string {
  *
  * @param letter - An upper case letter from A to Z.
  * @param shift - How far the cipher alphabet slides for this row.
- * @param tableau - The plain and the cipher alphabet.
- * @param operation - Plain to cipher, or back.
+ * @param row - The alphabets and direction of the substitution.
  * @returns {string} The other letter, upper case.
  */
 function step(
   letter: string,
   shift: number,
-  tableau: Alphabets,
-  operation: 'encode' | 'decode',
+  row: Readonly<{ tableau: Alphabets; operation: 'encode' | 'decode' }>,
 ): string {
+  const { tableau, operation } = row
   if (operation === 'encode') {
     return tableau.cipher[(tableau.plain.indexOf(letter) + shift) % 26]!
   }
@@ -99,21 +98,21 @@ function step(
  * Runs one Quagmire: each indicator letter, in turn, sets the cipher row for one letter of text.
  *
  * @param text - Plaintext or ciphertext.
- * @param operation - Which way the text goes.
- * @param type - Which Quagmire.
+ * @param variant - Which Quagmire and which way the text goes.
  * @param options - The call's options.
  * @returns {CipherResult} The text, with the options the call used.
  * @throws {CipherError} When an option is missing or malformed.
  */
 export function quagmire(
   text: string,
-  operation: 'encode' | 'decode',
-  type: QuagmireType,
+  variant: Readonly<{ operation: 'encode' | 'decode'; type: QuagmireType }>,
   options: Readonly<CipherBaseOptions> = {},
 ): CipherResult {
+  const { operation, type } = variant
   const name = `quagmire-${type}`
   try {
     const tableau = alphabets(type, options)
+    const row = { tableau, operation }
     const indicator = letters(options, 'indicator')
     const under = indicatorUnder(options)
     const shifts = Array.from(
@@ -124,12 +123,7 @@ export function quagmire(
     const input = stripNonAlpha ? text.replaceAll(/[^A-Za-z]/g, '') : text
     let position = 0
     const output = input.replaceAll(/[A-Za-z]/g, (character) => {
-      const result = step(
-        character.toUpperCase(),
-        shifts[position++ % shifts.length]!,
-        tableau,
-        operation,
-      )
+      const result = step(character.toUpperCase(), shifts[position++ % shifts.length]!, row)
       return preserveCase && character >= 'a' ? result.toLowerCase() : result
     })
     return {

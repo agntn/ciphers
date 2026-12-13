@@ -519,22 +519,14 @@ function outOfRange(number: string, range: Readonly<Range>): CipherError {
  *
  * @param items - Words, lines or pages.
  * @param number - The number as written in the ciphertext.
- * @param start - Number of the first item.
- * @param noun - What the items are, in the singular.
- * @param where - What holds them, for the error.
+ * @param range - First number, item name and location for the error.
  * @returns {T} The item.
  * @throws {CipherError} When the number is outside the list.
  */
-function nth<T>(
-  items: readonly T[],
-  number: string,
-  start: number,
-  noun: string,
-  where: string,
-): T {
-  const item = items[Number(number) - start]
+function nth<T>(items: readonly T[], number: string, range: Omit<Range, 'count'>): T {
+  const item = items[Number(number) - range.start]
   if (item !== undefined) return item
-  throw outOfRange(number, { count: items.length, start, noun, where })
+  throw outOfRange(number, { count: items.length, ...range })
 }
 
 /**
@@ -557,9 +549,10 @@ function lookUp(
   for (const [place, level] of LEVELS[address].entries()) {
     if (level === 'letter') break
     const number = parts[place]!
-    if (level === 'page') lines = nth(book.pages, number, start, level, where)
-    else if (level === 'line') words = nth(lines, number, start, level, where)
-    else words = [nth(words, number, start, level, where)]
+    const range = { start, noun: level, where }
+    if (level === 'page') lines = nth(book.pages, number, range)
+    else if (level === 'line') words = nth(lines, number, range)
+    else words = [nth(words, number, range)]
     const here = `${level} ${shownNumber(number)}`
     where = where === 'the book' ? here : `${here} of ${where}`
   }

@@ -252,7 +252,7 @@ const ARIA: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit ARIA key)',
-  run: ariaEcb,
+  run: (data, key, { operation }) => ariaEcb(data, key, operation),
 }
 
 export class Aria extends BlockCipher {

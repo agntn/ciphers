@@ -43,12 +43,14 @@ function getTool(name: string): RegisteredTool {
 function renderText(
   toolName: string,
   result: Readonly<ToolResult>,
-  options: Readonly<{ expanded?: boolean }> = {},
-  styles: Readonly<Record<string, unknown>> = {},
+  {
+    expanded,
+    styles = {},
+  }: Readonly<{ expanded?: boolean; styles?: Readonly<Record<string, unknown>> }> = {},
 ): string {
   const renderer = getTool(toolName).renderResult
   if (renderer === undefined) throw new Error(`Tool has no result renderer: ${toolName}`)
-  return renderer(result, options, styles).render(10_000).join('\n')
+  return renderer(result, { expanded }, styles).render(10_000).join('\n')
 }
 
 /** A theme that writes its styling calls into the output, with what the status line reads. */
@@ -440,7 +442,7 @@ describe('OMP extension', () => {
     }
 
     const info = await getTool('ciphers_info').execute('info', {})
-    const rows = renderText('ciphers_info', info, {}, theme).split('\n')
+    const rows = renderText('ciphers_info', info, { styles: theme }).split('\n')
     expect(rows[0]).toBe('success(status.done) accent(Cipher Info) accent([read])')
     expect(rows[1]).toBe(`toolOutput(${info.content[0]?.text.split('\n')[0]})`)
   })

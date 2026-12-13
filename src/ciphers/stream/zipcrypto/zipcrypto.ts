@@ -124,12 +124,10 @@ function readArchive(text: string): number[] {
  */
 function readKeys(value: unknown): string | undefined {
   if (value === undefined || value === '') return undefined
-  const hex = readHex(
-    value,
-    'keys',
-    (digits) => digits === 24,
-    'must be 24 hex digits, the three 32-bit keys bkcrack prints, such as c4038591 d5ff449d d3b0c696',
-  )
+  const hex = readHex(value, 'keys', {
+    fits: (digits) => digits === 24,
+    rule: 'must be 24 hex digits, the three 32-bit keys bkcrack prints, such as c4038591 d5ff449d d3b0c696',
+  })
   return ZipKeys.fromHex(hex).toHex()
 }
 
@@ -294,7 +292,10 @@ function readIv(options: Readonly<CipherBaseOptions>): number[] {
   if (value === undefined || value === '')
     return [...crypto.getRandomValues(new Uint8Array(IV_SIZE))]
   return fromHex(
-    readHex(value, 'iv', (digits) => digits === 2 * IV_SIZE, `must be ${2 * IV_SIZE} hex digits`),
+    readHex(value, 'iv', {
+      fits: (digits) => digits === 2 * IV_SIZE,
+      rule: `must be ${2 * IV_SIZE} hex digits`,
+    }),
   )
 }
 

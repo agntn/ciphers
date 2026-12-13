@@ -20,11 +20,8 @@ function modInverse(a: number, m: number): number {
 
 function affineProcess(
   text: string,
-  a: number,
-  b: number,
   decrypt: boolean,
-  preserveCase: boolean,
-  stripNonAlpha: boolean,
+  { a, b, preserveCase, stripNonAlpha }: AffineOptions,
 ): string {
   let input = text
   if (stripNonAlpha) input = input.replaceAll(/[^A-Za-z]/g, '')
@@ -41,12 +38,14 @@ function affineProcess(
   }).join('')
 }
 
-function validate(opts: Readonly<CipherBaseOptions>): {
+type AffineOptions = Readonly<{
   a: number
   b: number
   preserveCase: boolean
   stripNonAlpha: boolean
-} {
+}>
+
+function validate(opts: Readonly<CipherBaseOptions>): AffineOptions {
   const a = getOpt<number>(opts, 'a', 5)
   const b = getOpt<number>(opts, 'b', 8)
   if (!Number.isInteger(a) || a < 1 || a > 25)
@@ -95,12 +94,12 @@ export class Affine extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { a, b, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: affineProcess(text, a, b, false, preserveCase, stripNonAlpha),
+        text: affineProcess(text, false, resolved),
         cipher: 'affine',
         operation: 'encode',
-        options: { a, b, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'affine')
@@ -109,12 +108,12 @@ export class Affine extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { a, b, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: affineProcess(text, a, b, true, preserveCase, stripNonAlpha),
+        text: affineProcess(text, true, resolved),
         cipher: 'affine',
         operation: 'decode',
-        options: { a, b, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'affine')

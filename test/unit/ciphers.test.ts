@@ -3211,8 +3211,12 @@ describe('aes-cbc', () => {
         'f58c4c04d6e5f1ba779eabfb5f7bfbd69cfc4e967edb808d679f777bc6702c7d39f23369a9d9bacfa530e26304231461b2eb05e2c39be9fcda6c19078c6a9d1b',
       ],
     ] as const) {
-      expect(aesCbc(plaintext, hex(vectorKey), 'encrypt', hex(iv))).toEqual(hex(ciphertext))
-      expect(aesCbc(hex(ciphertext), hex(vectorKey), 'decrypt', hex(iv))).toEqual(plaintext)
+      expect(aesCbc(plaintext, hex(vectorKey), { operation: 'encrypt', iv: hex(iv) })).toEqual(
+        hex(ciphertext),
+      )
+      expect(
+        aesCbc(hex(ciphertext), hex(vectorKey), { operation: 'decrypt', iv: hex(iv) }),
+      ).toEqual(plaintext)
     }
   })
 
@@ -3333,12 +3337,12 @@ describe('aes-cfb', () => {
         'dc7e84bfda79164b7ecd8486985d386039ffed143b28b1c832113c6331e5407bdf10132415e54b92a13ed0a8267ae2f975a385741ab9cef82031623d55b1e471',
       ],
     ] as const) {
-      expect(aesCfb(hex(input), hex(vectorKey), 'encrypt', hex(iv), segment)).toEqual(
-        hex(ciphertext),
-      )
-      expect(aesCfb(hex(ciphertext), hex(vectorKey), 'decrypt', hex(iv), segment)).toEqual(
-        hex(input),
-      )
+      expect(
+        aesCfb(hex(input), hex(vectorKey), { operation: 'encrypt', iv: hex(iv), segment }),
+      ).toEqual(hex(ciphertext))
+      expect(
+        aesCfb(hex(ciphertext), hex(vectorKey), { operation: 'decrypt', iv: hex(iv), segment }),
+      ).toEqual(hex(input))
     }
   })
 
@@ -3723,12 +3727,22 @@ describe('aes-ccm', () => {
       ],
     ] as const) {
       const n = hex(vectorNonce)
-      expect(aesCcm(hex(plaintext), vectorKey, 'encrypt', n, hex(aad), tagLength)).toEqual(
-        hex(ciphertext),
-      )
-      expect(aesCcm(hex(ciphertext), vectorKey, 'decrypt', n, hex(aad), tagLength)).toEqual(
-        hex(plaintext),
-      )
+      expect(
+        aesCcm(hex(plaintext), vectorKey, {
+          operation: 'encrypt',
+          nonce: n,
+          aad: hex(aad),
+          tagLength,
+        }),
+      ).toEqual(hex(ciphertext))
+      expect(
+        aesCcm(hex(ciphertext), vectorKey, {
+          operation: 'decrypt',
+          nonce: n,
+          aad: hex(aad),
+          tagLength,
+        }),
+      ).toEqual(hex(plaintext))
     }
   })
 
@@ -3900,12 +3914,22 @@ describe('aes-ocb', () => {
       ],
     ] as const) {
       const n = hex(vectorNonce)
-      expect(aesOcb(bytes(plaintext), vectorKey, 'encrypt', n, bytes(aad), 128)).toEqual(
-        hex(ciphertext),
-      )
-      expect(aesOcb(hex(ciphertext), vectorKey, 'decrypt', n, bytes(aad), 128)).toEqual(
-        bytes(plaintext),
-      )
+      expect(
+        aesOcb(bytes(plaintext), vectorKey, {
+          operation: 'encrypt',
+          nonce: n,
+          aad: bytes(aad),
+          tagLength: 128,
+        }),
+      ).toEqual(hex(ciphertext))
+      expect(
+        aesOcb(hex(ciphertext), vectorKey, {
+          operation: 'decrypt',
+          nonce: n,
+          aad: bytes(aad),
+          tagLength: 128,
+        }),
+      ).toEqual(bytes(plaintext))
     }
   })
 
@@ -3916,8 +3940,22 @@ describe('aes-ocb', () => {
     const ciphertext = hex(
       '1792a4e31e0755fb03e31b22116e6c2ddf9efd6e33d536f1a0124b0a55bae884ed93481529c76b6ad0c515f4d1cdd4fdac4f02aa',
     )
-    expect(aesOcb(bytes(40), vectorKey, 'encrypt', n, bytes(40), 96)).toEqual(ciphertext)
-    expect(aesOcb(ciphertext, vectorKey, 'decrypt', n, bytes(40), 96)).toEqual(bytes(40))
+    expect(
+      aesOcb(bytes(40), vectorKey, {
+        operation: 'encrypt',
+        nonce: n,
+        aad: bytes(40),
+        tagLength: 96,
+      }),
+    ).toEqual(ciphertext)
+    expect(
+      aesOcb(ciphertext, vectorKey, {
+        operation: 'decrypt',
+        nonce: n,
+        aad: bytes(40),
+        tagLength: 96,
+      }),
+    ).toEqual(bytes(40))
   })
 
   /** RFC 7253 Appendix A: 384 encryptions per parameter set, authenticated by one last call. */
@@ -3936,7 +3974,7 @@ describe('aes-ocb', () => {
     ] as const) {
       const vectorKey = [...Array.from({ length: keyBytes - 1 }, () => 0), tagLength]
       const run = (data: readonly number[], i: number, aad: readonly number[]) =>
-        aesOcb(data, vectorKey, 'encrypt', counter(i), aad, tagLength)
+        aesOcb(data, vectorKey, { operation: 'encrypt', nonce: counter(i), aad, tagLength })
       const c: number[] = []
       for (let i = 0; i < 128; i++) {
         const s = Array.from({ length: i }, () => 0)
@@ -4104,8 +4142,12 @@ describe('aes-lrw', () => {
         '5b908ec1abdd675f3d698a9553c89ce5',
       ],
     ] as const) {
-      expect(aesLrw(plaintext, hex(vectorKey), 'encrypt', index)).toEqual(hex(ciphertext))
-      expect(aesLrw(hex(ciphertext), hex(vectorKey), 'decrypt', index)).toEqual(plaintext)
+      expect(aesLrw(plaintext, hex(vectorKey), { operation: 'encrypt', first: index })).toEqual(
+        hex(ciphertext),
+      )
+      expect(
+        aesLrw(hex(ciphertext), hex(vectorKey), { operation: 'decrypt', first: index }),
+      ).toEqual(plaintext)
     }
   })
 
@@ -4115,8 +4157,12 @@ describe('aes-lrw', () => {
     const ciphertext = hex(
       '479050f6f48d5c7f84c783952da202c0da7fa3c0882a0a50fbc1780339fe1de5f1b273cd65a3df5fe95d489254634eb8',
     )
-    expect(aesLrw(plaintext, hex(key), 'encrypt', (1n << 128n) - 1n)).toEqual(ciphertext)
-    expect(aesLrw(ciphertext, hex(key), 'decrypt', (1n << 128n) - 1n)).toEqual(plaintext)
+    expect(aesLrw(plaintext, hex(key), { operation: 'encrypt', first: (1n << 128n) - 1n })).toEqual(
+      ciphertext,
+    )
+    expect(
+      aesLrw(ciphertext, hex(key), { operation: 'decrypt', first: (1n << 128n) - 1n }),
+    ).toEqual(plaintext)
   })
 
   /** Expected values from Linux `lrw(aes)` through AF_ALG, with PKCS#7 applied before it. */
@@ -4262,8 +4308,12 @@ describe('aes-xts', () => {
         '9d84c813f719aa2c7be3f66171c7c5c2edbf9dac',
       ],
     ] as const) {
-      expect(aesXts(hex(plaintext), hex(vectorKey), 'encrypt', index)).toEqual(hex(ciphertext))
-      expect(aesXts(hex(ciphertext), hex(vectorKey), 'decrypt', index)).toEqual(hex(plaintext))
+      expect(aesXts(hex(plaintext), hex(vectorKey), { operation: 'encrypt', unit: index })).toEqual(
+        hex(ciphertext),
+      )
+      expect(
+        aesXts(hex(ciphertext), hex(vectorKey), { operation: 'decrypt', unit: index }),
+      ).toEqual(hex(plaintext))
     }
   })
 
@@ -4279,9 +4329,9 @@ describe('aes-xts', () => {
       [1n, 'bed1b9d9bf8ce83a2ae1981fbd5f2b0c40e21bba5d57df2ea16ecd0975f25215'],
       [2n, '68f1e84faa401c9914a7fd6fc565eaa7b531cedbc22bd28269aa58b15ceec03f'],
     ] as const) {
-      const ciphertext = aesXts(plaintext, hex(key), 'encrypt', index)
+      const ciphertext = aesXts(plaintext, hex(key), { operation: 'encrypt', unit: index })
       expect(createHash('sha256').update(Uint8Array.from(ciphertext)).digest('hex')).toBe(digest)
-      expect(aesXts(ciphertext, hex(key), 'decrypt', index)).toEqual(plaintext)
+      expect(aesXts(ciphertext, hex(key), { operation: 'decrypt', unit: index })).toEqual(plaintext)
       plaintext = ciphertext
     }
     const key256 =
@@ -4293,9 +4343,11 @@ describe('aes-xts', () => {
       [0xffffffffn, 'c706140a11affda7402234f5e6331eacbfeb687d8e80d83962691823bb3636f0'],
       [0xffffffffffn, 'afba71abc4e95b186d89a63a5437c1bafcfd1a18ca273970c534aba4f8d05282'],
     ] as const) {
-      const ciphertext = aesXts(counting, hex(key256), 'encrypt', index)
+      const ciphertext = aesXts(counting, hex(key256), { operation: 'encrypt', unit: index })
       expect(createHash('sha256').update(Uint8Array.from(ciphertext)).digest('hex')).toBe(digest)
-      expect(aesXts(ciphertext, hex(key256), 'decrypt', index)).toEqual(counting)
+      expect(aesXts(ciphertext, hex(key256), { operation: 'decrypt', unit: index })).toEqual(
+        counting,
+      )
     }
   })
 
@@ -4374,7 +4426,7 @@ describe('aes-xts', () => {
   it('refuses a data unit over the 2^20 blocks NIST SP 800-38E allows', () => {
     // A sparse array has the length without the memory; the check runs before any byte is read.
     const oversized: number[] = Object.assign([], { length: 16 * 2 ** 20 + 1 })
-    expect(() => aesXts(oversized, hex(key), 'encrypt', 0n)).toThrow(
+    expect(() => aesXts(oversized, hex(key), { operation: 'encrypt', unit: 0n })).toThrow(
       /at most 2\^20 blocks \(16 MiB\).*got 16777217 bytes/,
     )
   })
@@ -4677,8 +4729,12 @@ describe('rijndael', () => {
       const [block, key] = sizes.split('/').map(Number) as [number, number]
       const plaintext = hex(`${'00'.repeat(block / 8 - 1)}01`)
       const zeroKey = hex('00'.repeat(key / 8))
-      expect(rijndaelEcb(plaintext, zeroKey, 'encrypt', block / 8)).toEqual(hex(ciphertext))
-      expect(rijndaelEcb(hex(ciphertext), zeroKey, 'decrypt', block / 8)).toEqual(plaintext)
+      expect(
+        rijndaelEcb(plaintext, zeroKey, { operation: 'encrypt', blockSize: block / 8 }),
+      ).toEqual(hex(ciphertext))
+      expect(
+        rijndaelEcb(hex(ciphertext), zeroKey, { operation: 'decrypt', blockSize: block / 8 }),
+      ).toEqual(plaintext)
     }
   })
 
@@ -4727,8 +4783,13 @@ describe('rijndael', () => {
       let lines = ''
       for (const value of plaintexts) {
         const plaintext = hex(value.toString(16).padStart(block / 4, '0'))
-        const ciphertext = rijndaelEcb(plaintext, zeroKey, 'encrypt', block / 8)
-        expect(rijndaelEcb(ciphertext, zeroKey, 'decrypt', block / 8)).toEqual(plaintext)
+        const ciphertext = rijndaelEcb(plaintext, zeroKey, {
+          operation: 'encrypt',
+          blockSize: block / 8,
+        })
+        expect(
+          rijndaelEcb(ciphertext, zeroKey, { operation: 'decrypt', blockSize: block / 8 }),
+        ).toEqual(plaintext)
         lines += `${toHex(ciphertext)}\n`
       }
       expect(createHash('sha256').update(lines).digest('hex'), sizes).toBe(digest)
@@ -5202,12 +5263,12 @@ describe('triple-des-cbc', () => {
         '50e5c5bcc3d84c47fed29ce4caccd5fc7724f56615f8ade5e7d26df2148bc2bc',
       ],
     ]) {
-      expect(tripleDesCbc(hex(plaintext!), hex(keys!), 'encrypt', hex(vector!))).toEqual(
-        hex(ciphertext!),
-      )
-      expect(tripleDesCbc(hex(ciphertext!), hex(keys!), 'decrypt', hex(vector!))).toEqual(
-        hex(plaintext!),
-      )
+      expect(
+        tripleDesCbc(hex(plaintext!), hex(keys!), { operation: 'encrypt', iv: hex(vector!) }),
+      ).toEqual(hex(ciphertext!))
+      expect(
+        tripleDesCbc(hex(ciphertext!), hex(keys!), { operation: 'decrypt', iv: hex(vector!) }),
+      ).toEqual(hex(plaintext!))
     }
   })
 
@@ -7006,11 +7067,12 @@ Ae0Pn/xvxtZbv9JNzQeQlm5tHoWjAFN4TLHYtqBpnvEhVaeyrWJYUxtXZR/Xd3kS
       ],
     ] as const) {
       const mode = aeadById(id)
-      const opened = mode.open(camelliaBlock, key, nonce, aad, bytes(sealed))
+      const options = { cipher: camelliaBlock, key, nonce, aad }
+      const opened = mode.open(bytes(sealed), options)
       expect(Buffer.from(opened ?? []).toString()).toBe('Attack at dawn, then retreat at dusk')
       const changed = bytes(sealed)
       changed[3]! ^= 1
-      expect(mode.open(camelliaBlock, key, nonce, aad, changed)).toBeUndefined()
+      expect(mode.open(changed, options)).toBeUndefined()
     }
   })
 
@@ -7241,8 +7303,9 @@ describe('rabbit', () => {
       ],
     ] as const) {
       const ivBytes = iv === undefined ? undefined : hex(iv)
-      expect(rabbit(zeros, hex(vectorKey), ivBytes, 'big')).toEqual(hex(keystream))
-      expect(rabbit(hex(keystream), hex(vectorKey), ivBytes, 'big')).toEqual(zeros)
+      const options = { iv: ivBytes, endian: 'big' } as const
+      expect(rabbit(zeros, hex(vectorKey), options)).toEqual(hex(keystream))
+      expect(rabbit(hex(keystream), hex(vectorKey), options)).toEqual(zeros)
     }
   })
 
@@ -7255,15 +7318,16 @@ describe('rabbit', () => {
           'cedda96c054e3ddd93da7ed05e2a4b7bdb0c00fe214f03502e2708b2c2bfc77aa2311b0b9af8aa78d119f92b26db0a6b',
         ),
         zeroKey,
-        undefined,
-        'big',
+        { iv: undefined, endian: 'big' },
       ),
     ).toEqual(
       hex(
         '7f8afd9c33ebeb3166b13bf64260bc7953e4d8ebe4d30f69554e64f54b794ddd5627bac8eaf47e290b7128a330a8dcfd',
       ),
     )
-    expect(rabbit(hex('00'.repeat(8)), zeroKey, undefined, 'big')).toEqual(hex('f56b45261c4af702'))
+    expect(rabbit(hex('00'.repeat(8)), zeroKey, { iv: undefined, endian: 'big' })).toEqual(
+      hex('f56b45261c4af702'),
+    )
   })
 
   /** The first example on the Crypto++ wiki's Rabbit page, which CyberChef's tests take too. */
@@ -7583,7 +7647,9 @@ describe('salsa20', () => {
       const options = { key, nonce: zeros(8), bytes: 'hex' }
       expect(salsa.encode(zeros(64), options).text).toBe(keystream)
       expect(salsa.decode(keystream, options).text).toBe(zeros(64))
-      const stream = salsa20(new Uint8Array(64), Uint8Array.from(hex(key)), new Uint8Array(8))
+      const stream = salsa20(new Uint8Array(64), Uint8Array.from(hex(key)), {
+        nonce: new Uint8Array(8),
+      })
       expect(Buffer.from(stream).toString('hex')).toBe(keystream)
     }
   })
@@ -7603,7 +7669,10 @@ describe('salsa20', () => {
       counter: 0xffffffff,
       bytes: 'hex',
     })
-    const stream = salsa20(new Uint8Array(1024), new Uint8Array(32), new Uint8Array(8), 0xffffffff)
+    const stream = salsa20(new Uint8Array(1024), new Uint8Array(32), {
+      nonce: new Uint8Array(8),
+      counter: 0xffffffff,
+    })
     expect(createHash('sha256').update(stream).digest('hex')).toBe(digest)
   })
 
@@ -7663,7 +7732,9 @@ describe('xsalsa20', () => {
       '27b8cfe81416a76301fd1eec6a4d99675069b2da2776c360db1bdfea7c0aa613913e10f7a60fec04d11e65f2d64e'
     expect(xsalsa.encode(plaintext, options).text).toBe(ciphertext)
     expect(xsalsa.decode(ciphertext, options).text).toBe(plaintext)
-    const encrypted = xsalsa20(bytes(plaintext), bytes(options.key), bytes(options.nonce))
+    const encrypted = xsalsa20(bytes(plaintext), bytes(options.key), {
+      nonce: bytes(options.nonce),
+    })
     expect(Buffer.from(encrypted).toString('hex')).toBe(ciphertext)
   })
 
@@ -7723,12 +7794,10 @@ describe('chacha20', () => {
       '62e6347f95ed87a45ffae7426f27a1df5fb69110044c0d73118effa95b01e5cf166d3df2d721caf9b21e5fb14c616871fd84c54f9d65b283196c7fe4f60553ebf39c6402c42234e32a356b3e764312a61a5532055716ead6962568f87d3f3f7704c6a8d1bcd1bf4d50d6154b6da731b187b58dfd728afa36757a797ac188d1'
     expect(chacha.encode(jabberwocky, options).text).toBe(ciphertext)
     expect(chacha.decode(ciphertext, options).text).toBe(jabberwocky)
-    const encrypted = chacha20(
-      Buffer.from(jabberwocky),
-      bytes(options.key),
-      bytes(options.nonce),
-      42,
-    )
+    const encrypted = chacha20(Buffer.from(jabberwocky), bytes(options.key), {
+      nonce: bytes(options.nonce),
+      counter: 42,
+    })
     expect(Buffer.from(encrypted).toString('hex')).toBe(ciphertext)
   })
 
@@ -7797,7 +7866,7 @@ describe('xchacha20', () => {
       expect(ciphertext.slice(0, 64)).toBe(start)
       expect(createHash('sha256').update(Buffer.from(ciphertext, 'hex')).digest('hex')).toBe(digest)
       expect(xchacha.decode(ciphertext, { key, nonce, counter }).text).toBe(dhole)
-      const encrypted = xchacha20(Buffer.from(dhole), bytes(key), bytes(nonce), counter)
+      const encrypted = xchacha20(Buffer.from(dhole), bytes(key), { nonce: bytes(nonce), counter })
       expect(createHash('sha256').update(encrypted).digest('hex')).toBe(digest)
     }
     expect(xchacha.decode('00'.repeat(32), { key, nonce, bytes: 'hex' }).text).toBe(
@@ -7876,15 +7945,13 @@ describe('chacha20-poly1305', () => {
       options: { key, nonce, aad },
     })
     expect(aead.decode(sealed, { key, nonce, aad }).text).toBe(sunscreen)
-    const encrypted = chacha20Poly1305(
-      Buffer.from(sunscreen),
-      bytes(key),
-      bytes(nonce),
-      'encrypt',
-      bytes(aad),
-    )
+    const params = { nonce: bytes(nonce), aad: bytes(aad) }
+    const encrypted = chacha20Poly1305(Buffer.from(sunscreen), bytes(key), {
+      ...params,
+      operation: 'encrypt',
+    })
     expect(Buffer.from(encrypted).toString('hex')).toBe(sealed)
-    const opened = chacha20Poly1305(encrypted, bytes(key), bytes(nonce), 'decrypt', bytes(aad))
+    const opened = chacha20Poly1305(encrypted, bytes(key), { ...params, operation: 'decrypt' })
     expect(Buffer.from(opened).toString()).toBe(sunscreen)
   })
 
@@ -8185,32 +8252,61 @@ describe('chacha and salsa subpaths', () => {
   )
 
   it('give nothing back for no data', () => {
-    expect(chacha20(new Uint8Array(), key, new Uint8Array(12))).toEqual(new Uint8Array())
+    expect(chacha20(new Uint8Array(), key, { nonce: new Uint8Array(12) })).toEqual(new Uint8Array())
+  })
+
+  it('reject a positional nonce rather than silently starting at block zero', () => {
+    for (const [cipher, size] of [
+      [chacha20, 12],
+      [xchacha20, 24],
+      [salsa20, 8],
+      [xsalsa20, 24],
+    ] as const) {
+      expect(() => {
+        Reflect.apply(cipher, undefined, [new Uint8Array(1), key, new Uint8Array(size), 1])
+      }).toThrow(InvalidOptionError)
+    }
+    expect(() => {
+      Reflect.apply(chacha20Poly1305, undefined, [
+        new Uint8Array(1),
+        key,
+        new Uint8Array(12),
+        'encrypt',
+      ])
+    }).toThrow(InvalidOptionError)
   })
 
   it("refuse a missing aad and a direction ChaCha20-Poly1305 doesn't know", () => {
     const nonce = new Uint8Array(12)
-    const sealed = chacha20Poly1305(new Uint8Array(3), key, nonce, 'encrypt', new Uint8Array(4))
-    expect(() => chacha20Poly1305(sealed, key, nonce, 'decrypt')).toThrow(/Tag does not match/)
-    expect(() => chacha20Poly1305(sealed, key, nonce, 'sign' as 'encrypt')).toThrow(
+    const sealed = chacha20Poly1305(new Uint8Array(3), key, {
+      nonce,
+      operation: 'encrypt',
+      aad: new Uint8Array(4),
+    })
+    expect(() => chacha20Poly1305(sealed, key, { nonce, operation: 'decrypt' })).toThrow(
+      /Tag does not match/,
+    )
+    expect(() => chacha20Poly1305(sealed, key, { nonce, operation: 'sign' as 'encrypt' })).toThrow(
       InvalidOptionError,
     )
   })
 
   it('name the length of a bad argument and never its bytes', () => {
     const nonce = new Uint8Array(12)
-    expect(() => chacha20(new Uint8Array(), key.subarray(0, 31), nonce)).toThrow(
+    expect(() => chacha20(new Uint8Array(), key.subarray(0, 31), { nonce })).toThrow(
       new InvalidOptionError('key', '31 bytes', 'must be a Uint8Array of 32 bytes'),
     )
-    expect(() => salsa20(new Uint8Array(), key.subarray(0, 24), new Uint8Array(8))).toThrow(
-      new InvalidOptionError('key', '24 bytes', 'must be a Uint8Array of 16 or 32 bytes'),
+    expect(() =>
+      salsa20(new Uint8Array(), key.subarray(0, 24), { nonce: new Uint8Array(8) }),
+    ).toThrow(new InvalidOptionError('key', '24 bytes', 'must be a Uint8Array of 16 or 32 bytes'))
+    expect(() => xchacha20(new Uint8Array(), key, { nonce })).toThrow(/nonce=12 bytes/)
+    expect(() => chacha20(new Uint8Array(), key, { nonce, counter: -1 })).toThrow(/counter/)
+    expect(() => chacha20(new Uint8Array(65), key, { nonce, counter: 0xffffffff })).toThrow(
+      /runs past/,
     )
-    expect(() => xchacha20(new Uint8Array(), key, nonce)).toThrow(/nonce=12 bytes/)
-    expect(() => chacha20(new Uint8Array(), key, nonce, -1)).toThrow(/counter/)
-    expect(() => chacha20(new Uint8Array(65), key, nonce, 0xffffffff)).toThrow(/runs past/)
-    expect(() => xsalsa20([1, 2] as unknown as Uint8Array, key, new Uint8Array(24))).toThrow(
-      new CipherError('[xsalsa20] Data must be a Uint8Array, got object'),
-    )
+    expect(() =>
+      xsalsa20([1, 2] as unknown as Uint8Array, key, { nonce: new Uint8Array(24) }),
+    ).toThrow(new CipherError('[xsalsa20] Data must be a Uint8Array, got object'))
   })
 })
 

@@ -8,7 +8,12 @@ import {
   encodeBlocks,
   fromHex,
 } from '../../../core/block-mode.ts'
-import { KEYSTREAM_BLOCK, type NonceSettings, readNonceSettings } from '../words.ts'
+import {
+  KEYSTREAM_BLOCK,
+  type NonceOptions,
+  type NonceSettings,
+  readNonceSettings,
+} from '../words.ts'
 import { CHACHA_MAX_COUNTER, chacha20Xor, hchacha20 } from './block.ts'
 
 /**
@@ -16,13 +21,13 @@ import { CHACHA_MAX_COUNTER, chacha20Xor, hchacha20 } from './block.ts'
  *
  * @param data - Any number of bytes.
  * @param key - 32 key bytes.
- * @param nonce - 24 nonce bytes.
- * @param counter - The first block counter.
+ * @param options - 24 nonce bytes and the first block counter.
  * @returns {number[]} As many bytes as came in.
  */
-export function xchacha20Xor(data: Bytes, key: Bytes, nonce: Bytes, counter: number): number[] {
+export function xchacha20Xor(data: Bytes, key: Bytes, options: NonceOptions): number[] {
+  const { nonce, counter } = options
   const subkey = hchacha20(key, nonce.slice(0, 16))
-  return chacha20Xor(data, subkey, [0, 0, 0, 0, ...nonce.slice(16)], counter)
+  return chacha20Xor(data, subkey, { nonce: [0, 0, 0, 0, ...nonce.slice(16)], counter })
 }
 
 const XCHACHA20: BlockMode<NonceSettings> = {
@@ -33,14 +38,13 @@ const XCHACHA20: BlockMode<NonceSettings> = {
   keyDigits: [64],
   keyError: 'must be 64 hex digits (a 256-bit XChaCha20 key)',
   settings: (options) =>
-    readNonceSettings(
-      options,
-      24,
-      CHACHA_MAX_COUNTER,
-      'must be a whole number from 0 to 4294967295 (a 32-bit block counter)',
-    ),
-  run: (data, key, _operation, settings) =>
-    xchacha20Xor(data, key, fromHex(settings.nonce), settings.counter),
+    readNonceSettings(options, {
+      nonceBytes: 24,
+      maxCounter: CHACHA_MAX_COUNTER,
+      counterRule: 'must be a whole number from 0 to 4294967295 (a 32-bit block counter)',
+    }),
+  run: (data, key, { settings }) =>
+    xchacha20Xor(data, key, { nonce: fromHex(settings.nonce), counter: settings.counter }),
 }
 
 export class XChaCha20 extends Cipher {

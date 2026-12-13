@@ -8,7 +8,12 @@ import {
   encodeBlocks,
   fromHex,
 } from '../../../core/block-mode.ts'
-import { KEYSTREAM_BLOCK, type NonceSettings, readNonceSettings } from '../words.ts'
+import {
+  KEYSTREAM_BLOCK,
+  type NonceOptions,
+  type NonceSettings,
+  readNonceSettings,
+} from '../words.ts'
 import { SALSA_MAX_COUNTER, hsalsa20, salsa20Xor } from './block.ts'
 
 /**
@@ -16,12 +21,12 @@ import { SALSA_MAX_COUNTER, hsalsa20, salsa20Xor } from './block.ts'
  *
  * @param data - Any number of bytes.
  * @param key - 32 key bytes.
- * @param nonce - 24 nonce bytes.
- * @param counter - The first block counter.
+ * @param options - 24 nonce bytes and the first block counter.
  * @returns {number[]} As many bytes as came in.
  */
-export function xsalsa20Xor(data: Bytes, key: Bytes, nonce: Bytes, counter: number): number[] {
-  return salsa20Xor(data, hsalsa20(key, nonce.slice(0, 16)), nonce.slice(16), counter)
+export function xsalsa20Xor(data: Bytes, key: Bytes, options: NonceOptions): number[] {
+  const { nonce, counter } = options
+  return salsa20Xor(data, hsalsa20(key, nonce.slice(0, 16)), { nonce: nonce.slice(16), counter })
 }
 
 const XSALSA20: BlockMode<NonceSettings> = {
@@ -32,14 +37,14 @@ const XSALSA20: BlockMode<NonceSettings> = {
   keyDigits: [64],
   keyError: 'must be 64 hex digits (a 256-bit XSalsa20 key)',
   settings: (options) =>
-    readNonceSettings(
-      options,
-      24,
-      SALSA_MAX_COUNTER,
-      'must be a whole number from 0 to 9007199254740991 (the block counter, kept below 2^53)',
-    ),
-  run: (data, key, _operation, settings) =>
-    xsalsa20Xor(data, key, fromHex(settings.nonce), settings.counter),
+    readNonceSettings(options, {
+      nonceBytes: 24,
+      maxCounter: SALSA_MAX_COUNTER,
+      counterRule:
+        'must be a whole number from 0 to 9007199254740991 (the block counter, kept below 2^53)',
+    }),
+  run: (data, key, { settings }) =>
+    xsalsa20Xor(data, key, { nonce: fromHex(settings.nonce), counter: settings.counter }),
 }
 
 export class XSalsa20 extends Cipher {

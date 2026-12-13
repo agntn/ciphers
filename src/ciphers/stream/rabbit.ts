@@ -144,16 +144,15 @@ function lsbFirst(bytes: Bytes, endian: RabbitEndian): Bytes {
  *
  * @param data - Any number of bytes.
  * @param key - 16 key bytes.
- * @param iv - 8 IV bytes, or none to skip the IV setup.
- * @param endian - Byte order of key, IV and keystream.
+ * @param options - 8 IV bytes or none, and byte order of key, IV and keystream.
  * @returns {number[]} As many bytes as came in.
  */
 export function rabbit(
   data: Bytes,
   key: Bytes,
-  iv: Bytes | undefined,
-  endian: RabbitEndian,
+  options: Readonly<{ iv: Bytes | undefined; endian: RabbitEndian }>,
 ): number[] {
+  const { iv, endian } = options
   const k = lsbFirst(key, endian)
   const state = new RabbitState(
     Array.from({ length: 8 }, (_, i) => k[2 * i]! | (k[2 * i + 1]! << 8)),
@@ -185,7 +184,10 @@ function readSettings(options: Readonly<CipherBaseOptions>): RabbitSettings {
   if (iv === undefined || iv === '') return { endian: endian as RabbitEndian }
   return {
     endian: endian as RabbitEndian,
-    iv: readHex(iv, 'iv', (digits) => digits === 16, 'must be 16 hex digits (a 64-bit IV)'),
+    iv: readHex(iv, 'iv', {
+      fits: (digits) => digits === 16,
+      rule: 'must be 16 hex digits (a 64-bit IV)',
+    }),
   }
 }
 
@@ -197,13 +199,11 @@ const RABBIT: BlockMode<RabbitSettings> = {
   keyDigits: [32],
   keyError: 'must be 32 hex digits (a 128-bit Rabbit key)',
   settings: readSettings,
-  run: (data, key, _operation, settings) =>
-    rabbit(
-      data,
-      key,
-      settings.iv === undefined ? undefined : fromHex(settings.iv),
-      settings.endian,
-    ),
+  run: (data, key, { settings }) =>
+    rabbit(data, key, {
+      iv: settings.iv === undefined ? undefined : fromHex(settings.iv),
+      endian: settings.endian,
+    }),
 }
 
 export class Rabbit extends Cipher {

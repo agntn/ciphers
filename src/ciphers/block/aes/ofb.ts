@@ -43,7 +43,7 @@ const AES_OFB: BlockMode = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: (options) => ({ iv: readIv(options, BLOCK_SIZE) }),
-  run: (data, key, _operation, settings) => aesOfb(data, key, fromHex(settings.iv!)),
+  run: (data, key, { settings }) => aesOfb(data, key, fromHex(settings.iv!)),
 }
 
 export class AesOfb extends BlockCipher {

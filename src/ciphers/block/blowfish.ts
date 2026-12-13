@@ -61,16 +61,11 @@ function f(s: BlowfishTables['s'], x: number): number {
  *
  * @param left - The high word.
  * @param right - The low word.
- * @param p - 18 subkeys, in the order the rounds use them.
- * @param s - The four S-boxes.
+ * @param tables - The 18 subkeys in round order and the four S-boxes.
  * @returns {[number, number]} The two output words.
  */
-function feistel(
-  left: number,
-  right: number,
-  p: readonly number[],
-  s: BlowfishTables['s'],
-): [number, number] {
+function feistel(left: number, right: number, tables: Readonly<BlowfishTables>): [number, number] {
+  const { p, s } = tables
   for (let i = 0; i < ROUNDS; i++) {
     left = (left ^ p[i]!) >>> 0
     right = (right ^ f(s, left)) >>> 0
@@ -97,14 +92,15 @@ function keySchedule(key: Bytes): BlowfishTables {
   const s = Array.from({ length: 4 }, (_, box) =>
     pi.slice(ROUNDS + 2 + 256 * box, ROUNDS + 2 + 256 * (box + 1)),
   )
+  const tables = { p, s }
   let block: [number, number] = [0, 0]
   for (const table of [p, ...s]) {
     for (let i = 0; i < table.length; i += 2) {
-      block = feistel(block[0], block[1], p, s)
+      block = feistel(block[0], block[1], tables)
       ;[table[i], table[i + 1]] = block
     }
   }
-  return { p, s }
+  return tables
 }
 
 /**
@@ -118,13 +114,13 @@ export function blowfishBlock(
   key: Bytes,
   operation: 'encrypt' | 'decrypt',
 ): (block: Bytes) => Bytes {
-  const { p, s } = keySchedule(key)
-  const subkeys = operation === 'encrypt' ? p : p.toReversed()
+  const tables = keySchedule(key)
+  if (operation === 'decrypt') tables.p = tables.p.toReversed()
   return (block) => {
     const words = [0, 4].map((start) =>
       block.slice(start, start + 4).reduce((word, byte) => (word << 8) | byte, 0),
     )
-    return feistel(words[0]!, words[1]!, subkeys, s).flatMap((word) => [
+    return feistel(words[0]!, words[1]!, tables).flatMap((word) => [
       word >>> 24,
       (word >>> 16) & 0xff,
       (word >>> 8) & 0xff,
@@ -143,7 +139,7 @@ const BLOWFISH: BlockMode = {
   blockSize: BLOCK_SIZE,
   keyDigits: /* @__PURE__ */ Array.from({ length: 53 }, (_, i) => 8 + 2 * i),
   keyError: 'must be an even number of hex digits from 8 to 112 (a 32 to 448-bit Blowfish key)',
-  run: blowfishEcb,
+  run: (data, key, { operation }) => blowfishEcb(data, key, operation),
 }
 
 export class Blowfish extends BlockCipher {

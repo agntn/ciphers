@@ -240,17 +240,16 @@ function characterBefore(content: string, index: number): string {
  * What one run of spaces and tabs is: trailing, a gap, a sentence gap too, or indentation.
  *
  * @param line - The line it is on.
- * @param index - UTF-16 offset of the run in the line.
  * @param boundaries - Characters a sentence gap follows.
  * @param place - Where the run sits in the text.
  * @returns {WhitespaceOccurrence[]} None, one or two occurrences.
  */
 function runOccurrences(
   line: Readonly<Line>,
-  index: number,
   boundaries: readonly string[],
   place: Readonly<Place>,
 ): WhitespaceOccurrence[] {
+  const index = place.column - 1
   if (index + place.count === line.content.length) {
     return [{ channel: 'trailing', class: trailingClass(place.raw), ...place }]
   }
@@ -275,7 +274,7 @@ function lineOccurrences(
   const found = Array.from(line.content.matchAll(/[ \t]+/g)).flatMap((match) => {
     const [raw] = match
     const start = line.start + match.index
-    return runOccurrences(line, match.index, boundaries, {
+    return runOccurrences(line, boundaries, {
       start,
       end: start + raw.length,
       line: line.number,
@@ -398,8 +397,9 @@ export function inspectWhitespace(
  *
  * @param name - `zero` or `one`.
  * @param listed - The classes as given.
- * @param channel - The channel they must belong to.
- * @param taken - Classes mapped so far.
+ * @param options - The channel and classes mapped so far.
+ * @param options.channel - The channel they must belong to.
+ * @param options.taken - Classes mapped so far.
  * @returns {BitMapping} `taken` with these classes added.
  * @throws {MissingOptionError} Without the list.
  * @throws {InvalidOptionError} For an empty list, a class of another channel or one mapped twice.
@@ -407,9 +407,9 @@ export function inspectWhitespace(
 function withSide(
   name: 'zero' | 'one',
   listed: unknown,
-  channel: WhitespaceChannel,
-  taken: BitMapping,
+  options: Readonly<{ channel: WhitespaceChannel; taken?: BitMapping }>,
 ): BitMapping {
+  const { channel, taken } = options
   const known: readonly string[] = whitespaceSymbols[channel]
   const choices = known.join(', ')
   if (listed === undefined) {
@@ -444,7 +444,10 @@ function bitMapping(
   channel: WhitespaceChannel,
   mapping: Readonly<Partial<WhitespaceMapping>>,
 ): BitMapping {
-  return withSide('one', mapping.one, channel, withSide('zero', mapping.zero, channel, {}))
+  return withSide('one', mapping.one, {
+    channel,
+    taken: withSide('zero', mapping.zero, { channel }),
+  })
 }
 
 /** Checked `digits`, `order` and `unit`. */

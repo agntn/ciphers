@@ -22,7 +22,8 @@ const AES_CBC: BlockMode = {
   keyDigits: [32, 48, 64],
   keyError: 'must be 32, 48 or 64 hex digits (a 128, 192 or 256-bit AES key)',
   settings: (options) => ({ iv: readIv(options, BLOCK_SIZE) }),
-  run: (data, key, operation, settings) => aesCbc(data, key, operation, fromHex(settings.iv!)),
+  run: (data, key, { operation, settings }) =>
+    aesCbc(data, key, { operation, iv: fromHex(settings.iv!) }),
 }
 
 export class AesCbc extends BlockCipher {

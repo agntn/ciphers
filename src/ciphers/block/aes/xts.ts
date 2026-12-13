@@ -59,16 +59,15 @@ function checkLength(length: number, operation: 'encrypt' | 'decrypt'): void {
  * @param data - 16 bytes to 16 MiB.
  * @param key - Two AES keys of the same length, 32 or 64 bytes in all: the data key, then the
  *   tweak key.
- * @param operation - Encrypt or decrypt.
- * @param unit - The data unit (sector) number, below 2^128.
+ * @param options - Direction and data unit (sector) number, below 2^128.
  * @returns {number[]} As many bytes as came in.
  */
 export function aesXts(
   data: Bytes,
   key: Bytes,
-  operation: 'encrypt' | 'decrypt',
-  unit: bigint,
+  options: Readonly<{ operation: 'encrypt' | 'decrypt'; unit: bigint }>,
 ): number[] {
+  const { operation, unit } = options
   checkLength(data.length, operation)
   const half = key.length / 2
   const transform = aesBlock(key.slice(0, half), operation)
@@ -123,8 +122,8 @@ const AES_XTS: BlockMode = {
   keyError:
     'must be 64 or 128 hex digits (two AES-128 or two AES-256 keys: the data key, then the tweak key)',
   settings: readTweak,
-  run: (data, key, operation, settings) =>
-    aesXts(data, key, operation, BigInt(`0x${settings.tweak}`)),
+  run: (data, key, { operation, settings }) =>
+    aesXts(data, key, { operation, unit: BigInt(`0x${settings.tweak}`) }),
 }
 
 export class AesXts extends BlockCipher {

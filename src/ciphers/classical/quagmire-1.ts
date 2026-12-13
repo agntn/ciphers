@@ -12,10 +12,10 @@ export class Quagmire1 extends Cipher {
   }
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
-    return quagmire(text, 'encode', 1, options)
+    return quagmire(text, { operation: 'encode', type: 1 }, options)
   }
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
-    return quagmire(text, 'decode', 1, options)
+    return quagmire(text, { operation: 'decode', type: 1 }, options)
   }
 }

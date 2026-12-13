@@ -6,8 +6,7 @@ import { getOpt, processBaseOptions } from '../../core/utils.ts'
 function caesarProcess(
   text: string,
   shift: number,
-  preserveCase: boolean,
-  stripNonAlpha: boolean,
+  { preserveCase, stripNonAlpha }: Readonly<{ preserveCase: boolean; stripNonAlpha: boolean }>,
 ): string {
   let input = text
   if (stripNonAlpha) input = input.replaceAll(/[^A-Za-z]/g, '')
@@ -65,12 +64,12 @@ export class Caesar extends Cipher {
 
   encode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { shift, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: caesarProcess(text, shift, preserveCase, stripNonAlpha),
+        text: caesarProcess(text, resolved.shift, resolved),
         cipher: 'caesar',
         operation: 'encode',
-        options: { shift, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'caesar')
@@ -79,12 +78,12 @@ export class Caesar extends Cipher {
 
   decode(text: string, options?: Readonly<CipherBaseOptions>): CipherResult {
     try {
-      const { shift, preserveCase, stripNonAlpha } = validate(options ?? {})
+      const resolved = validate(options ?? {})
       return {
-        text: caesarProcess(text, 26 - shift, preserveCase, stripNonAlpha),
+        text: caesarProcess(text, 26 - resolved.shift, resolved),
         cipher: 'caesar',
         operation: 'decode',
-        options: { shift, preserveCase, stripNonAlpha },
+        options: resolved,
       }
     } catch (e) {
       throw normalizeError(e, 'caesar')

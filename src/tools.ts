@@ -8,6 +8,7 @@ import {
   type ToolDefinition,
   type ToolResult,
 } from '@agntn/tools'
+import type { CliHost } from '@agntn/tools/cli'
 import { builtinCiphers, cipherCategories } from './core/ciphers.ts'
 import { InvalidOptionError, MissingOptionError } from './core/errors.ts'
 import type { ZeroWidthSchemeName } from './core/zero-width-options.ts'
@@ -1311,11 +1312,20 @@ export const zeroWidthHideTool = defineCipherTool({
   ),
   cli: {
     command: 'conceal',
+    verbatim: true,
     description: 'Hide a message in invisible characters',
     positional: ['text'],
     stdin: ['text'],
   },
-  execute: async (params) => answer(formatZeroWidthHide(await loadLibrary(), params)),
+  execute: async (params, context) => {
+    const result = formatZeroWidthHide(await loadLibrary(), params)
+    /** `runCli` counts the cover's last newline as its own. */
+    const [block] = result.content
+    if (block?.text.endsWith('\n') && (context.host as CliHost | undefined)?.cli) {
+      block.text += '\n'
+    }
+    return answer(result)
+  },
 })
 
 /**

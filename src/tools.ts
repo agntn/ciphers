@@ -176,6 +176,7 @@ type CipherOptionRequirement = {
     | 'period'
     | 'width'
     | 'book'
+    | 'step'
   )[]
   readonly key?: {
     readonly pattern: RegExp
@@ -254,6 +255,7 @@ const cipherOptionRequirements: readonly CipherOptionRequirement[] = [
   },
   { ciphers: ['columnar'], required: ['key'] },
   { ciphers: ['tridigital'], required: ['key', 'secondKey'] },
+  { ciphers: ['josephus'], required: ['step'] },
   { ciphers: ['route'], required: ['width'] },
   { ciphers: ['book'], required: ['book'] },
   { ciphers: ['aes', 'aes-cbc-mac'], required: ['key'], key: AES_KEY },
@@ -456,7 +458,15 @@ function cipherInputError(params: Readonly<CipherToolParams>): InputIssue | unde
     })
     if (bad !== undefined) return argumentIssue(bad, rule.error)
   }
-  return digestError(requirement.digests, params)
+  return startError(params) ?? digestError(requirement.digests, params)
+}
+
+function startError({ cipher, start }: Readonly<CipherToolParams>): InputIssue | undefined {
+  if (start === undefined) return undefined
+  if (cipher === 'book' && start > 1) return argumentIssue('start', 'must be 0 or 1 for book')
+  if (cipher === 'josephus' && start === 0)
+    return argumentIssue('start', 'positions begin at 1 for Josephus')
+  return undefined
 }
 
 /**
@@ -709,7 +719,20 @@ const cipherInput = Type.Object(
       Type.Enum([...BOOK_ADDRESSES], { description: OPTION_DESCRIPTIONS.address }),
     ),
     pick: Type.Optional(Type.Enum(['word', 'letter'], { description: OPTION_DESCRIPTIONS.pick })),
-    start: Type.Optional(Type.Enum([0, 1], { description: OPTION_DESCRIPTIONS.start })),
+    start: Type.Optional(
+      Type.Integer({
+        minimum: 0,
+        maximum: MAX_TRANSFORM_TEXT_LENGTH,
+        description: OPTION_DESCRIPTIONS.start,
+      }),
+    ),
+    step: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+        description: 'Josephus only: remove every nth character still in the circle',
+      }),
+    ),
     preserveCase: Type.Optional(
       Type.Boolean({ description: 'Preserve letter case (default true)' }),
     ),

@@ -15,7 +15,7 @@ import {
   toHex,
 } from '../../src/core/block-mode.ts'
 import { aesEcb } from '../../src/ciphers/block/aes/ecb.ts'
-import { ctr, ecb } from '../../src/aes.ts'
+import { ctr, ecb, unwrap, wrap } from '../../src/aes.ts'
 import { aesLrw } from '../../src/ciphers/block/aes/lrw.ts'
 import { aesXts } from '../../src/ciphers/block/aes/xts.ts'
 import { aesCbcMac } from '../../src/ciphers/block/aes/cbc-mac.ts'
@@ -2964,6 +2964,42 @@ describe('aes', () => {
       expect(aesEcb(plaintext, hex(key!), 'encrypt')).toEqual(hex(ciphertext!))
       expect(aesEcb(hex(ciphertext!), hex(key!), 'decrypt')).toEqual(plaintext)
     }
+  })
+
+  it('wraps and unwraps all six RFC 3394 section 4 examples', () => {
+    const kek = bytes('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f')
+    const data = bytes('00112233445566778899aabbccddeeff000102030405060708090a0b0c0d0e0f')
+    for (const [keySize, size, expected] of [
+      [16, 16, '1fa68b0a8112b447aef34bd8fb5a7b829d3e862371d2cfe5'],
+      [24, 16, '96778b25ae6ca435f92b5b97c050aed2468ab8a17ad84e5d'],
+      [32, 16, '64e8c3f9ce0f5ba263e9777905818a2a93c8191e7d6e8ae7'],
+      [24, 24, '031d33264e15d33268f24ec260743edce1c6c7ddee725a936ba814915c6762d2'],
+      [32, 24, 'a8f9bc1612c68b3ff6e6f4fbe30e71e4769c8b80a32cb8958cd5d17d6b254da1'],
+      [32, 32, '28c9f404c4b810f4cbccb35cfb87f8263f5786e2d80ed326cbc7f0e71a99f43bfb988b9b7a02dd21'],
+    ] as const) {
+      const key = kek.subarray(0, keySize)
+      const plain = data.subarray(0, size)
+      expect(wrap(plain, key)).toEqual(bytes(expected))
+      expect(unwrap(bytes(expected), key)).toEqual(plain)
+    }
+  })
+
+  it('rejects a changed bit or a different wrapping key', () => {
+    const key = new Uint8Array(16)
+    const wrapped = wrap(new Uint8Array(16), key)
+    expect(() => unwrap(wrapped, new Uint8Array(24))).toThrow(/integrity/)
+    wrapped[23] = wrapped[23]! ^ 1
+    expect(() => unwrap(wrapped, key)).toThrow(/integrity/)
+  })
+
+  it('refuses short or partial words and invalid AES keys', () => {
+    const key = new Uint8Array(16)
+    for (const length of [0, 8, 17]) {
+      expect(() => wrap(new Uint8Array(length), key)).toThrow(CipherError)
+      expect(() => unwrap(new Uint8Array(length + 8), key)).toThrow(/multiples of 8/)
+    }
+    expect(() => wrap(key, new Uint8Array(15))).toThrow(InvalidOptionError)
+    expect(() => unwrap(new Uint8Array(24), new Uint8Array(33))).toThrow(InvalidOptionError)
   })
 
   /** NIST SP 800-38A, F.1.3 and F.1.4: ECB-AES192 over four blocks, as bytes. */

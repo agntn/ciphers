@@ -110,9 +110,6 @@ describe('Ciphers MCP server', () => {
     const bifid = await describeCipher('bifid')
     expect(bifid).toContain('key (string, default=')
     expect(bifid).toMatch(/period \(\w+, default=5\)/)
-    expect(await describeCipher('aes-cbc')).toContain(
-      'iv (string, required): Initialization vector, 32 hex digits',
-    )
   })
 
   it('executes encode and decode through the protocol', async () => {
@@ -897,7 +894,9 @@ Co2B
     const client = await connectTestClient()
     const info = await client.callTool({ name: 'ciphers_info', arguments: { cipher: 'aes-cbc' } })
     expect(info.isError).not.toBe(true)
-    expect(onlyText(info.content)).toContain('iv (string, required)')
+    const help = onlyText(info.content)
+    expect(help).toContain('key (string, required): 32, 48 or 64 hex digits')
+    expect(help).toContain('iv (string, required): Initialization vector, 32 hex digits')
     const key = '2b7e151628aed2a6abf7158809cf4f3c'
     const iv = '000102030405060708090a0b0c0d0e0f'
     for (const [name, text, expected] of [

@@ -1,4 +1,4 @@
-import { namePages, namePatterns } from './name-data.ts'
+import { namePatterns, packedPage } from './name-data.ts'
 
 /** Unicode 17, section 3.12. The silent leading ieung contributes nothing. */
 const initials = [
@@ -99,7 +99,7 @@ function unpack(packed: string): string[] {
  * @returns {string | undefined} A name with a hexadecimal suffix.
  */
 function patternedName(point: number): string | undefined {
-  for (const [first, last, prefix] of namePatterns) {
+  for (const [first, last, prefix] of namePatterns()) {
     if (point >= first && point <= last) return prefix + point.toString(16).toUpperCase()
   }
   return undefined
@@ -119,8 +119,10 @@ export function characterName(point: number): string | undefined {
   const index = point >> 8
   pages ??= new Map()
   let page = pages.get(index)
-  if (page === undefined && namePages[index] !== undefined) {
-    page = unpack(namePages[index])
+  if (page === undefined) {
+    const packed = packedPage(index)
+    if (packed === undefined) return patternedName(point)
+    page = unpack(packed)
     pages.set(index, page)
   }
   const name = page?.[point & 255]

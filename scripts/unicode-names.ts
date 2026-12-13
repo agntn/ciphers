@@ -62,18 +62,35 @@ const pack = (page: readonly string[]) => {
     .join('|')
 }
 
-const rows = [...pages].map(([index, page]) => `  ${index}: '${pack(page)}',`)
-const ranges = patterns.map(([first, last, prefix]) => `  [${first}, ${last}, '${prefix}'],`)
+const rows = [...pages].map(([index, page]) => `    ${index}: '${pack(page)}',`)
+const ranges = patterns.map(([first, last, prefix]) => `    [${first}, ${last}, '${prefix}'],`)
 writeFileSync(
   new URL('../src/core/name-data.ts', import.meta.url),
   `/** Unicode 17.0.0 DerivedName.txt, packed by scripts/unicode-names.ts. */
-export const namePages: Readonly<Record<number, string>> = {
+let pages: Readonly<Record<number, string>> | undefined
+let patterns: readonly (readonly [number, number, string])[] | undefined
+
+/**
+ * Keep the name table off the import path.
+ * @param index - Code point without its low byte.
+ * @returns {string | undefined} One packed page.
+ */
+export function packedPage(index: number): string | undefined {
+  pages ??= {
 ${rows.join('\n')}
+  }
+  return pages[index]
 }
 
-/** The asterisk in DerivedName.txt stands for the code point in hex. */
-export const namePatterns: readonly (readonly [number, number, string])[] = [
+/**
+ * The asterisk in DerivedName.txt stands for the code point in hex.
+ * @returns {readonly (readonly [number, number, string])[]} Ranges and prefixes.
+ */
+export function namePatterns(): readonly (readonly [number, number, string])[] {
+  patterns ??= [
 ${ranges.join('\n')}
-]
+  ]
+  return patterns
+}
 `,
 )

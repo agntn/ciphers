@@ -213,86 +213,55 @@ export const BRUTE_PREVIEW_LENGTH = 80
 /** Affine multipliers coprime with 26, the only values the cipher accepts for `a`. */
 export const AFFINE_MULTIPLIERS = [1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25] as const
 
-/**
- * What the model reads about the arguments only some ciphers take. The extensions never load a
- * cipher, so the registry cannot write these; the MCP test checks them against it.
- */
+/** Keep the field hints short. The registry gives ciphers_info the rules for each cipher. */
 export const OPTION_DESCRIPTIONS = {
   category: `Cipher category to list: ${cipherCategories.join(', ')}. Omit to list every category`,
-  key: 'Keyword, the cipher alphabet for substitution (26 letters, ? for one left unknown, or a keyword the rest of A-Z follows), the matrix for hill (4 or 9 symbols of its alphabet row by row, A-Z with A as 0 by default), the additive keyword for nihilist, the left (ciphertext) alphabet for chaocipher and the alphabet over the triples for fractionated-morse (26 letters, or a keyword the rest of A-Z follows), digits 0 to 9 for gronsfeld, a 10-letter keyword or the digits 0 to 9 in any order for tridigital, a passage with at least one letter per letter of the text for running-key, the passphrase for aes-passphrase and openpgp (any text), or a hex key: 32, 48 or 64 digits for aes, aes-cbc, aes-cfb, aes-ofb, aes-ctr, aes-ccm, aes-ocb and aes-cbc-mac, 64, 80 or 96 for aes-lrw, 64 or 128 for aes-xts, 32, 40, 48, 56 or 64 for rijndael, 16 for des, 48 for desx, 32 or 48 for triple-des and triple-des-cbc, 8 to 112 (an even number) for blowfish, 32 for idea and lucifer, 32 to 112 in steps of 8 for mars, 32, 48 or 64 for serpent, camellia and aria, 10 to 32 (an even number) for cast5, 32 for sm4 and rabbit, 2 to 512 (an even number) for rc4, any nonzero even number for xor, 32 or 64 for salsa20, 64 for xsalsa20, chacha20, xchacha20 and chacha20-poly1305. Required by substitution, vigenere, gronsfeld, beaufort, porta, autokey, running-key, alberti, quagmire-1, quagmire-2, quagmire-3, quagmire-4, chaocipher, playfair, four-square, two-square, hill, nihilist, fractionated-morse, tridigital, columnar, aes, aes-cbc, aes-cfb, aes-ofb, aes-ctr, aes-ccm, aes-ocb, aes-lrw, aes-xts, aes-cbc-mac, aes-passphrase, rijndael, des, desx, triple-des, triple-des-cbc, blowfish, idea, lucifer, mars, serpent, cast5, camellia, aria, sm4, openpgp, rabbit, rc4, xor, salsa20, xsalsa20, chacha20, xchacha20 and chacha20-poly1305; optional for polybius, adfgvx, bifid, trifid, straddling-checkerboard (the 28 cells row by row, each letter A-Z once and two fillers such as . and /) and zipcrypto (the password, any text, which keys can stand in for)',
-  secondKey:
-    'Four-square, two-square, quagmire-4, chaocipher and tridigital only, and required there: keyword for the second keyed square or alphabet, the rest of A-Z after it. That is the bottom left square of four-square, where key fills the top right, the bottom or right square of two-square, where key fills the top or left, both with J as I unless omit is q, the cipher alphabet of quagmire-4, where key keys the plain one, the right (plaintext) alphabet of chaocipher, where key is the left one, and the alphabet in the tridigital block',
-  transposition: 'ADFGVX only: keyword for the columnar transposition after the grid step',
-  square:
-    'Nihilist only: keyword for the 5×5 square, the rest of A-Z after it (default the plain square)',
-  rotation:
-    'Porta only: which way the N-Z half turns from table to table, left as the ACA prints it (default) or right as dCode does by default',
-  omit: 'Four-square and two-square only: the letter their 5×5 squares leave out, j to fold J into I (default) or q to drop Q from squares and text, as the English Wikipedia example does',
-  orientation:
-    'Two-square only: vertical stacks the squares and lets a pair in one column through as it was (default), horizontal sets them side by side and lets a pair in one row through reversed, as the ACA and dCode do',
-  indicator:
-    'Quagmire only, and required there: the indicator keyword, written down the column under indicatorUnder; each letter sets the cipher row for one letter of the text, in turn',
-  indicatorUnder:
-    'Quagmire only: the plain letter the indicator keyword stands under, one letter from A to Z (default A)',
-  iv: 'Initialization vector in hex. Required by AES-CBC, AES-CFB, AES-OFB and AES-CTR (32 digits, the initial counter block for AES-CTR) and triple-des-cbc (16 digits); optional for rabbit (16 digits, IV setup skipped without it). Openpgp encoding only: the random first block, 16 digits or 32 for AES and Camellia (default random). Zipcrypto encoding only: the 11 random bytes of the encryption header, 22 digits (default random)',
-  endian:
-    'Rabbit only: byte order of key, IV and keystream, big as in RFC 4503 and CyberChef (default) or little as in Crypto++',
-  bytes:
-    'Block and stream ciphers only: text for UTF-8 text on the plain side (default), or hex to read and write hex there, for bytes that are not text',
-  blanks:
-    'Straddling checkerboard only: the two blank digits of the top row, each of which starts a code of two digits (default 26)',
-  symbol:
-    'Trifid only: the 27th cell of its cube after A-Z, one character that is neither a letter A-Z nor whitespace, such as . or # (default +)',
-  alphabet:
-    'Hill, polybius and bifid only: the symbols in order, each once, without whitespace. Hill takes at least 2: the first is 0 and the modulus is its length, so ZABCDEFGHIJKLMNOPQRSTUVWXY puts A at 1 and 012345678 works mod 9; the key is read in it too (default A-Z). Polybius and bifid take a square number, 4 and up, 81 at most for polybius, filling the square row by row after the key, so ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 is the 6×6 (default A-Z with J as I)',
-  separator:
-    'A1Z26 only: text between the numbers of one word, 1 to 10 characters without digits; decoding drops it only between two numbers (default -)',
-  zero: 'A1Z26 only: letter J to Z that stands for 0. Setting it switches to the single digit form, A to I for 1 to 9, where decoding turns those letters into digits',
-  book: 'Book cipher only, and required there: the text to count in, whole. A form feed starts a new page, as pdftotext writes them, and a line without a word is not counted',
-  address:
-    'Book cipher only: what the numbers of one address count, in order. word is the place in the book (default), line-word the line and the place in it, page-line-word adds the page. The letter forms end at one letter instead: counted through the book, in its line, or in its word. Only letters and digits count',
-  pick: 'Book cipher only: word for the whole word (default), letter for its first letter. A letter address gives its letter and takes no pick word',
-  start:
-    'Josephus counts from this position (1-based). Book numbers its first letter, word, line and page 0 or 1. Both default to 1.',
-  width:
-    'Route only, and required there: cells per row of the grid the text fills row by row (at least 2)',
-  corner: 'Route only: corner the path starts from (default top-left)',
-  path: 'Route only: path through the grid, decoding reads along it and encoding writes along it (default spiral-clockwise)',
-  segment: 'AES-CFB only: bits fed back per step, 1, 8 or 128 (default 128)',
-  blockSize:
-    'Rijndael only: block length in bits, 128, 160, 192, 224 or 256 (default 128, which is AES)',
-  tweak:
-    'Up to 32 hex digits. AES-LRW: index of the first block (default 1). AES-XTS: the data unit number (default 0)',
-  nonce:
-    'Nonce in hex, never reused under one key. Required by AES-CCM (14 to 26 digits), AES-OCB (2 to 30), salsa20 (16), xsalsa20 and xchacha20 (48), chacha20 and chacha20-poly1305 (24)',
-  aad: 'AES-CCM, AES-OCB and chacha20-poly1305 only: associated data in hex, covered by the tag but not encrypted; decoding needs the same value (default none)',
-  counter:
-    'Salsa20 and ChaCha only: block counter of the first 64 bytes (default 0), at most 4294967295 for chacha20 and xchacha20; decoding needs the same value',
-  tagLength:
-    'AES-CCM and AES-OCB only: tag length in bits, 32 to 128 in steps of 16 for AES-CCM, 64, 96 or 128 for AES-OCB (default 128); decoding needs the same value',
-  digest:
-    'AES-passphrase: hash for EVP_BytesToKey, md5 as in CryptoJS (default), sha256 as in openssl enc since 1.1.0, or sha1; decoding needs the same value. Openpgp encoding only: the S2K hash, md5, sha1, ripemd160, sha224, sha256, sha384, sha512, sha3-256 or sha3-512 (default sha512); decoding reads it from the message',
-  algorithm:
-    'Openpgp encoding only: idea, 3des, cast5, blowfish, aes128, aes192, aes256, camellia128, camellia192 or camellia256 (default aes256); decoding reads it from the message',
-  count:
-    'Openpgp encoding only: bytes the S2K hashes, 1024 to 65011712, rounded up to a count OpenPGP can write (default 65011712)',
-  keyLength:
-    'AES-passphrase only: key length in bits, 128 to 1024 in steps of 32, CryptoJS keySize times 32 (default 256); decoding needs the same value',
-  iterations:
-    'AES-passphrase only: hash passes per derived block, 1 to 100000, CryptoJS EvpKDF iterations (default 1); decoding needs the same value',
-  keys: 'Zipcrypto only: the three internal keys in place of the password, 24 hex digits as bkcrack prints them, such as c4038591 d5ff449d d3b0c696. Decoding returns them for a password too',
-  entry:
-    'Zipcrypto only: the file inside the archive. Decoding opens the first encrypted one by default, encoding names its one file message.txt',
-  method:
-    'Zipcrypto encoding only: stored or deflate (default deflate); decoding reads it from the archive and opens bzip2 too',
-  salt: 'AES-passphrase and openpgp encoding only: 16 hex digits (default random); decoding reads it from the ciphertext',
+  key: 'Ask ciphers_info first. A key can be a word, a whole passage or an exact number of hex digits',
+  secondKey: 'Key for the second square or alphabet',
+  transposition: 'ADFGVX keyword for the columnar transposition',
+  square: 'Nihilist keyword for the square',
+  rotation: 'Porta table rotation: left for the ACA, right for dCode',
+  omit: 'Leave out J (fold it into I) or Q from the square',
+  orientation: 'Stack the two squares or put them side by side',
+  indicator: 'Quagmire keyword that selects the rows in turn',
+  indicatorUnder: 'Plain letter the indicator starts under',
+  iv: 'Initialization vector or initial counter block in hex',
+  endian: 'Rabbit byte order',
+  bytes: 'Read and write the plaintext as UTF-8 text or hex',
+  blanks: 'The two blank digits in the top row of the checkerboard',
+  symbol: 'The 27th symbol in the Trifid cube',
+  alphabet: 'Distinct symbols in order, without spaces',
+  separator: 'Text between A1Z26 numbers in a word',
+  zero: 'Letter for zero in A1Z26, switching to one letter per digit',
+  book: 'Full reference text, with form feeds between pages',
+  address: 'What each number in a book address counts',
+  pick: 'Take the whole word or its first letter',
+  start: 'First position to count from in Josephus, or the numbering base for book addresses',
+  width: 'Cells per row in the route grid',
+  corner: 'Starting corner of the route',
+  path: 'Write along this path to encode, read along it to decode',
+  segment: 'Bits fed back at each AES-CFB step',
+  blockSize: 'Rijndael block size in bits',
+  tweak: 'First block index or data unit number in hex',
+  nonce: 'Nonce in hex. Never reuse it with the same key',
+  aad: 'Hex data the tag covers but the cipher leaves in the clear',
+  counter: 'Counter for the first 64 bytes of the stream',
+  tagLength: 'Authentication tag length in bits',
+  digest: 'Hash for AES passphrase derivation or OpenPGP encoding',
+  algorithm: 'Block cipher for OpenPGP encoding',
+  count: 'Number of bytes the OpenPGP S2K hashes',
+  keyLength: 'AES passphrase key length in bits',
+  iterations: 'AES-passphrase only: hash passes per derived block',
+  keys: 'Three ZipCrypto internal keys in hex instead of the password',
+  entry: 'File name inside the ZIP archive',
+  method: 'Compression method when writing a ZIP entry',
+  salt: 'Salt in hex for encoding. Decoding reads it from the message',
   maxPeriod: `Longest key length to try, 2 to ${MAX_PERIOD} (default 20)`,
   probeDigests: 'EVP_BytesToKey hashes to try: md5, sha1, sha256 (default all three)',
   probeKeyLengths:
     'Key lengths in bits to try, each 128 to 1024 in steps of 32, CryptoJS keySize times 32 (default 128, 192 and 256)',
   probeIterations: `Hash passes per derived block to try, each 1 to 100000, up to ${PROBE_LIST_LIMITS.iterations} counts adding up to at most 1000000 across the digests (default 1)`,
-  period:
-    'Block length. Required by alberti (letters before the disk rotates); optional for bifid and trifid (default 5)',
+  period: 'Letters per group or per turn of the Alberti disk',
 } as const
 
 function cipherOptions(params: Readonly<CipherToolParams>): Record<string, unknown> {

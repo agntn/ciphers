@@ -1,7 +1,7 @@
 {
   "name": "@agntn/ciphers",
   "version": "0.8.2",
-  "description": "Unified educational and puzzle cipher library for agents",
+  "description": "Unified educational and puzzle cipher library for humans and agents",
   "homepage": "https://ciphers.agntn.dev",
   "license": "MIT",
   "repository": {

@@ -1,3 +1,4 @@
+export { josephusOrder } from '../ciphers/classical/josephus.ts'
 export type {
   CipherResult,
   CipherBaseOptions,
@@ -16,6 +17,7 @@ export type {
   FractionatedMorseOptions,
   EnigmaOptions,
   RailFenceOptions,
+  JosephusOptions,
   RouteOptions,
   AffineOptions,
   PlayfairOptions,

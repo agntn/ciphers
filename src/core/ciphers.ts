@@ -19,6 +19,7 @@ export const builtinCiphers = [
   'quagmire-4',
   'chaocipher',
   'rail-fence',
+  'josephus',
   'affine',
   'playfair',
   'four-square',

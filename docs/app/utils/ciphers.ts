@@ -45,6 +45,7 @@ const PRESENTATION: Record<
   "quagmire-4": { icon: "i-lucide-rows-3", blurb: "Three keywords: plain alphabet, cipher alphabet, indicator", sample: "THIS ONE EMPLOYS THREE KEYWORDS", options: { key: "SENSORY", secondKey: "PERCEPTION", indicator: "EXTRA", indicatorUnder: "S" } },
   chaocipher: { icon: "i-lucide-cog", blurb: "Two disks that reshuffle after every letter", sample: "WELL DONE IS BETTER THAN WELL SAID", options: { key: "HXUCZVAMDSLKPEFJRIGTWOBNYQ", secondKey: "PTLNBQDEOYSFAVZKGJRIHWXUMC" } },
   "rail-fence": { icon: "i-lucide-activity", blurb: "Zigzag over rails, read row by row", sample: "WE ARE DISCOVERED", options: { rails: 3 } },
+  josephus: { icon: "i-lucide-circle-dashed", blurb: "Count to three, take one out, keep counting", sample: "ABCDEFG", options: { step: 3 } },
   affine: { icon: "i-lucide-calculator", blurb: "a·x + b mod 26", sample: "AFFINE CIPHER", options: { a: 5, b: 8 } },
   playfair: { icon: "i-lucide-grid-2x2", blurb: "Letter pairs through a keyed 5×5 table", sample: "HIDE THE GOLD", options: { key: "PLAYFAIR EXAMPLE" } },
   "four-square": { icon: "i-lucide-layout-grid", blurb: "Letter pairs across two plain and two keyed squares", sample: "ATTACK AT DAWN", options: { key: "EXAMPLE", secondKey: "KEYWORD" } },

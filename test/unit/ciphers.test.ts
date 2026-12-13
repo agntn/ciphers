@@ -1,6 +1,7 @@
 import { createCipheriv, createHash } from 'node:crypto'
 import { describe, it, expect } from 'vite-plus/test'
 import { create, ciphers, has } from '../../src/core/registry.ts'
+import { josephusOrder } from '../../src/index.ts'
 import { resolveCipher } from '../../src/core/resolve.ts'
 import { builtinCiphers } from '../../src/core/ciphers.ts'
 import { BOOK_ADDRESSES, MAX_BOOK_LENGTH } from '../../src/tool-operations.ts'
@@ -53,8 +54,8 @@ const hex = (value: string) =>
 const bytes = (value: string) => Uint8Array.from(hex(value))
 
 describe('registry', () => {
-  it('registers all 75 ciphers', () => {
-    expect(ciphers()).toHaveLength(75)
+  it('registers all 76 ciphers', () => {
+    expect(ciphers()).toHaveLength(76)
     for (const name of [
       'caesar',
       'rot13',
@@ -75,6 +76,7 @@ describe('registry', () => {
       'quagmire-4',
       'chaocipher',
       'rail-fence',
+      'josephus',
       'route',
       'affine',
       'playfair',
@@ -411,6 +413,40 @@ describe('alberti', () => {
     expect(() => alberti.encode('HELLO', { key: 'ſ', period: 4 })).toThrow()
     expect(() => alberti.encode('HELLO', { key: 'KEY', period: 0 })).toThrow()
     expect(() => alberti.encode('HELLO', { key: 'KEY', period: 1.5 })).toThrow()
+  })
+})
+
+describe('josephus', () => {
+  const cipher = create('josephus')
+
+  it('reproduces CSES Josephus Problem II: skip two, take the third', () => {
+    expect(josephusOrder(7, { step: 3 })).toEqual([2, 5, 1, 6, 4, 0, 3])
+    expect(cipher.encode('ABCDEFG', { step: 3 }).text).toBe('CFBGEAD')
+    expect(cipher.decode('CFBGEAD', { step: 3 }).text).toBe('ABCDEFG')
+  })
+
+  it('counts code points from the chosen seat, including spaces', () => {
+    const options = { step: 2, start: 3 }
+    expect(cipher.encode('A𝄞 B', options).text).toBe('B𝄞A ')
+    expect(cipher.decode('B𝄞A ', options).text).toBe('A𝄞 B')
+    expect(josephusOrder(4, { step: 1, start: 4 })).toEqual([3, 0, 1, 2])
+    expect(josephusOrder(0, { step: 2 })).toEqual([])
+  })
+
+  it('reduces the step before adding it to the starting position', () => {
+    expect(josephusOrder(3, { step: Number.MAX_SAFE_INTEGER, start: 3 })).toEqual([2, 0, 1])
+  })
+
+  it('rejects missing counts and positions outside the filtered input', () => {
+    expect(() => cipher.encode('ABC')).toThrow(MissingOptionError)
+    for (const step of [0, -1, 1.5, 2 ** 53]) {
+      expect(() => josephusOrder(3, { step })).toThrow(InvalidOptionError)
+    }
+    expect(() => cipher.decode('ABC', { step: 2, start: 0 })).toThrow(InvalidOptionError)
+    expect(() => cipher.encode('A B', { step: 2, start: 3, stripNonAlpha: true })).toThrow(
+      InvalidOptionError,
+    )
+    expect(() => josephusOrder(-1, { step: 1 })).toThrow(InvalidOptionError)
   })
 })
 
@@ -2259,6 +2295,7 @@ describe('edge cases', () => {
     tridigital: { key: 'NOVELCRAFT', secondKey: 'DRAGONFLY' },
     columnar: { key: 'TEST' },
     route: { width: 3 },
+    josephus: { step: 3 },
     book: { book: 'The 123 tests' },
     bifid: { key: 'TEST' },
     aes: { key: '000102030405060708090a0b0c0d0e0f' },
@@ -2362,6 +2399,7 @@ describe('edge cases', () => {
       'quagmire-4',
       'chaocipher',
       'rail-fence',
+      'josephus',
       'affine',
       'columnar',
       'route',
@@ -8371,6 +8409,7 @@ describe('info().worksOn', () => {
     tridigital: { key: 'NOVELCRAFT', secondKey: 'DRAGONFLY' },
     columnar: { key: 'ZEBRA' },
     route: { width: 3 },
+    josephus: { step: 3 },
   }
   /** Book takes letters of any script, so it has its own test in its describe. */
   const classical = builtinCiphers.filter(

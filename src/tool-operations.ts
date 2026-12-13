@@ -92,6 +92,7 @@ export type CipherToolParams = {
   aad?: string
   counter?: number
   rails?: number
+  step?: number
   width?: number
   corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
   path?: 'spiral-clockwise' | 'spiral-counterclockwise' | 'snake-rows' | 'snake-columns' | 'columns'
@@ -112,7 +113,7 @@ export type CipherToolParams = {
   book?: string
   address?: (typeof BOOK_ADDRESSES)[number]
   pick?: 'word' | 'letter'
-  start?: 0 | 1
+  start?: number
   tagLength?: number
   digest?:
     | 'md5'
@@ -251,7 +252,8 @@ export const OPTION_DESCRIPTIONS = {
   address:
     'Book cipher only: what the numbers of one address count, in order. word is the place in the book (default), line-word the line and the place in it, page-line-word adds the page. The letter forms end at one letter instead: counted through the book, in its line, or in its word. Only letters and digits count',
   pick: 'Book cipher only: word for the whole word (default), letter for its first letter. A letter address gives its letter and takes no pick word',
-  start: 'Book cipher only: number of the first letter, word, line and page, 1 (default) or 0',
+  start:
+    'Josephus counts from this position (1-based). Book numbers its first letter, word, line and page 0 or 1. Both default to 1.',
   width:
     'Route only, and required there: cells per row of the grid the text fills row by row (at least 2)',
   corner: 'Route only: corner the path starts from (default top-left)',
@@ -312,6 +314,7 @@ function cipherOptions(params: Readonly<CipherToolParams>): Record<string, unkno
     'aad',
     'counter',
     'rails',
+    'step',
     'width',
     'corner',
     'path',

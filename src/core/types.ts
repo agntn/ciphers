@@ -128,6 +128,11 @@ export interface RailFenceOptions extends CipherBaseOptions {
   rails?: number
 }
 
+export interface JosephusOptions extends CipherBaseOptions {
+  step: number
+  start?: number
+}
+
 /** Route transposition options. */
 export interface RouteOptions extends CipherBaseOptions {
   /** Cells per row (2 or more). */

@@ -1,4 +1,5 @@
 export { josephusOrder } from '../ciphers/classical/josephus.ts'
+export { deriveVicKeys, type VicKeys } from '../ciphers/classical/vic.ts'
 export type {
   CipherResult,
   CipherBaseOptions,
@@ -29,6 +30,7 @@ export type {
   NihilistOptions,
   AdfgvxOptions,
   StraddlingCheckerboardOptions,
+  VicOptions,
   TridigitalOptions,
   TrifidOptions,
   BaconOptions,

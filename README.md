@@ -5,7 +5,7 @@
 [![license](https://npmx.dev/api/registry/badge/license/@agntn/ciphers)](https://npmx.dev/package/@agntn/ciphers)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/agntn/ciphers)
 
-🔐 Seventy-six ciphers, one call. `ATTACK AT DAWN` goes in, `DWWDFN DW GDZQ` comes out, and the way back is the same call with `decode`. Terminal, TypeScript, agent or browser tab, and nothing ever leaves the machine.
+🔐 Seventy-seven ciphers, one call. `ATTACK AT DAWN` goes in, `DWWDFN DW GDZQ` comes out, and the way back is the same call with `decode`. Terminal, TypeScript, agent or browser tab, and nothing ever leaves the machine.
 
 ## Why?
 
@@ -18,7 +18,7 @@ Docs, and a playground where the library runs in your browser: [ciphers.agntn.de
 
 ## ✨ Features
 
-- 🔡 **Seventy-six ciphers.** From a pencil and paper Caesar to Enigma M3 and AES from ECB to XTS. Chaocipher kept its secret for 92 years, which is a long time to wait for an answer.
+- 🔡 **Seventy-seven ciphers.** From a pencil and paper Caesar to Enigma M3 and AES from ECB to XTS. Chaocipher kept its secret for 92 years, which is a long time to wait for an answer.
 - 🔁 **Same call on all of them.** Swap the name and options in `create('vigenere').encode(text, { key })`. The result says which cipher, operation and options it used.
 - 🔨 **Brute force built in.** All 25 Caesar shifts in one command, so nobody has to try them by hand ever again.
 - 📊 **Frequencies and the index of coincidence.** Tells you whether it's one alphabet or several before you burn an hour on the wrong attack.
@@ -163,7 +163,7 @@ The rest: [Transform](https://ciphers.agntn.dev/guide/transform), [Analysis](htt
 | classical | polyalphabetic              | `vigenere`, `gronsfeld`, `beaufort`, `porta`, `autokey`, `running-key`, `trithemius`, `alberti`, `quagmire-1`, `quagmire-2`, `quagmire-3`, `quagmire-4`, `chaocipher`    |
 | classical | digraph                     | `playfair`, `four-square`, `two-square`                                                                                                                                  |
 | classical | polygraphic                 | `hill`                                                                                                                                                                   |
-| classical | fractionation               | `polybius`, `nihilist`, `morse`, `fractionated-morse`, `bacon`, `tap-code`, `a1z26`, `adfgvx`, `bifid`, `trifid`, `straddling-checkerboard`                              |
+| classical | fractionation               | `polybius`, `nihilist`, `morse`, `fractionated-morse`, `bacon`, `tap-code`, `a1z26`, `adfgvx`, `bifid`, `trifid`, `straddling-checkerboard`, `vic`                       |
 | classical | homophonic                  | `book`                                                                                                                                                                   |
 | classical | transposition               | `rail-fence`, `josephus`, `columnar`, `route`                                                                                                                            |
 | classical | rotor                       | `enigma`                                                                                                                                                                 |
@@ -175,7 +175,7 @@ The rest: [Transform](https://ciphers.agntn.dev/guide/transform), [Analysis](htt
 | stream    | polyalphabetic              | `xor`                                                                                                                                                                    |
 | stream    | crc-lcg                     | `zipcrypto`                                                                                                                                                              |
 
-Seventy-six ciphers, seventeen families, three categories. The table is just names on purpose. For options, ask `ciphers info <name>`. Find rules, quirks and vectors at [Ciphers](https://ciphers.agntn.dev/ciphers), with [classical](https://ciphers.agntn.dev/ciphers/classical), [block](https://ciphers.agntn.dev/ciphers/block) and [stream](https://ciphers.agntn.dev/ciphers/stream) overviews. Why is xor polyalphabetic? It's Vigenère on bytes.
+Seventy-seven ciphers, seventeen families, three categories. The table is just names on purpose. For options, ask `ciphers info <name>`. Find rules, quirks and vectors at [Ciphers](https://ciphers.agntn.dev/ciphers), with [classical](https://ciphers.agntn.dev/ciphers/classical), [block](https://ciphers.agntn.dev/ciphers/block) and [stream](https://ciphers.agntn.dev/ciphers/stream) overviews. Why is xor polyalphabetic? It's Vigenère on bytes.
 
 Six are self-inverse, so encode and decode are the same call: `rot13`, `rot47`, `atbash`, `beaufort`, `porta` and `enigma`. Block and stream ciphers take UTF-8 text and a hex key, and return hex. Use `--bytes hex` for plaintext that isn't text. The authenticated ones, `aes-ccm`, `aes-ocb` and `chacha20-poly1305` among them, refuse to decode a ciphertext somebody changed.
 

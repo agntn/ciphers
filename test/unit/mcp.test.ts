@@ -570,6 +570,23 @@ describe('Ciphers MCP server', () => {
     }
   })
 
+  it('reads the VIC indicator back from the message', async () => {
+    const client = await connectTestClient()
+    const args = { cipher: 'vic', key: 'TWASTHENIGHTBEFORECH', date: '391945', personalNumber: 13 }
+    const info = await client.callTool({ name: 'ciphers_info', arguments: { cipher: 'vic' } })
+    expect(onlyText(info.content)).toContain('personalNumber (number, required)')
+    const encoded = await client.callTool({
+      name: 'ciphers_encode',
+      arguments: { ...args, text: 'NINE', indicator: '01234' },
+    })
+    expect(onlyText(encoded.content)).toMatch(/^01234\d{4}$/)
+    const decoded = await client.callTool({
+      name: 'ciphers_decode',
+      arguments: { ...args, text: onlyText(encoded.content) },
+    })
+    expect(onlyText(decoded.content)).toBe('NINE')
+  })
+
   it('discovers and executes the straddling checkerboard with its blanks through the protocol', async () => {
     const client = await connectTestClient()
     const info = await client.callTool({

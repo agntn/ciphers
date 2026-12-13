@@ -25,7 +25,7 @@ export interface AlignmentToken extends AlignmentSpan {
 /** One text cut up: tokens and separators together cover every character once. */
 export interface AlignedText {
   readonly tokens: readonly AlignmentToken[]
-  /** Whitespace and punctuation between tokens, never compared. */
+  /** Everything outside the tokens, including digits in letter mode. */
   readonly separators: readonly AlignmentSpan[]
 }
 
@@ -44,7 +44,7 @@ export interface AlignmentRow {
   readonly right: AlignmentRange
   /** On `equal` rows: true when the raw tokens match too, not just their compared form. */
   readonly exact?: boolean
-  /** On `equal` rows: true when another alignment just as long pairs these tokens otherwise. */
+  /** On `equal` rows: true if another optimal alignment omits a pair in this row. */
   readonly ambiguous?: boolean
 }
 

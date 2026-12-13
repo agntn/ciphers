@@ -229,6 +229,16 @@ export interface StraddlingCheckerboardOptions extends CipherBaseOptions {
   blanks?: string
 }
 
+export interface VicOptions extends CipherBaseOptions {
+  key: string
+  date: string
+  personalNumber: number
+  /** Decode takes these five digits straight from the message. */
+  indicator?: string
+  /** Known padding digits, never guessed. */
+  nulls?: string
+}
+
 /** Tridigital options. */
 export interface TridigitalOptions extends CipherBaseOptions {
   /** The digits over the columns: a 10-letter keyword, or the digits 0 to 9 in any order. Required. */

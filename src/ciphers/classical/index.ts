@@ -39,6 +39,7 @@ import { Trithemius } from './trithemius.ts'
 import { Tridigital } from './tridigital.ts'
 import { Trifid } from './trifid.ts'
 import { TwoSquare } from './two-square.ts'
+import { Vic } from './vic.ts'
 import { Vigenere } from './vigenere.ts'
 
 /** The classical ciphers, in registry order. */
@@ -82,6 +83,7 @@ export const classical: readonly CipherConstructor[] = [
   Bifid,
   Trifid,
   StraddlingCheckerboard,
+  Vic,
   Tridigital,
   Enigma,
 ]

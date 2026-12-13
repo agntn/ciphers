@@ -170,6 +170,8 @@ type CipherOptionRequirement = {
     | 'key'
     | 'secondKey'
     | 'indicator'
+    | 'date'
+    | 'personalNumber'
     | 'iv'
     | 'nonce'
     | 'period'
@@ -253,6 +255,7 @@ const cipherOptionRequirements: readonly CipherOptionRequirement[] = [
     },
   },
   { ciphers: ['columnar'], required: ['key'] },
+  { ciphers: ['vic'], required: ['key', 'date', 'personalNumber'] },
   { ciphers: ['tridigital'], required: ['key', 'secondKey'] },
   { ciphers: ['josephus'], required: ['step'] },
   { ciphers: ['route'], required: ['width'] },
@@ -531,6 +534,15 @@ const cipherInput = Type.Object(
     ),
     indicator: Type.Optional(
       Type.String({ maxLength: MAX_KEY_LENGTH, description: OPTION_DESCRIPTIONS.indicator }),
+    ),
+    date: Type.Optional(
+      Type.String({ pattern: '^\\d{6}$', description: 'VIC date as six digits' }),
+    ),
+    personalNumber: Type.Optional(
+      Type.Integer({ minimum: 1, maximum: 24, description: 'VIC personal number' }),
+    ),
+    nulls: Type.Optional(
+      Type.String({ pattern: '^\\d{0,4}$', description: 'Known VIC padding digits' }),
     ),
     indicatorUnder: Type.Optional(
       Type.String({ pattern: '^[A-Za-z]$', description: OPTION_DESCRIPTIONS.indicatorUnder }),

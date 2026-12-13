@@ -85,6 +85,9 @@ export type CipherToolParams = {
   omit?: 'j' | 'q'
   orientation?: 'vertical' | 'horizontal'
   indicator?: string
+  date?: string
+  personalNumber?: number
+  nulls?: string
   indicatorUnder?: string
   iv?: string
   tweak?: string
@@ -223,7 +226,7 @@ export const OPTION_DESCRIPTIONS = {
   rotation: 'Porta table rotation: left for the ACA, right for dCode',
   omit: 'Leave out J (fold it into I) or Q from the square',
   orientation: 'Stack the two squares or put them side by side',
-  indicator: 'Quagmire keyword that selects the rows in turn',
+  indicator: 'Quagmire row keyword or five digits for VIC encoding',
   indicatorUnder: 'Plain letter the indicator starts under',
   iv: 'Initialization vector or initial counter block in hex',
   endian: 'Rabbit byte order',
@@ -276,6 +279,9 @@ function cipherOptions(params: Readonly<CipherToolParams>): Record<string, unkno
     'omit',
     'orientation',
     'indicator',
+    'date',
+    'personalNumber',
+    'nulls',
     'indicatorUnder',
     'iv',
     'tweak',

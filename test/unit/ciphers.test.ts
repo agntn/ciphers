@@ -1,7 +1,7 @@
 import { createCipheriv, createHash } from 'node:crypto'
 import { describe, it, expect } from 'vite-plus/test'
 import { create, ciphers, has } from '../../src/core/registry.ts'
-import { josephusOrder } from '../../src/index.ts'
+import { deriveVicKeys, josephusOrder } from '../../src/index.ts'
 import { resolveCipher } from '../../src/core/resolve.ts'
 import { builtinCiphers } from '../../src/core/ciphers.ts'
 import { BOOK_ADDRESSES, MAX_BOOK_LENGTH } from '../../src/tool-operations.ts'
@@ -54,8 +54,8 @@ const hex = (value: string) =>
 const bytes = (value: string) => Uint8Array.from(hex(value))
 
 describe('registry', () => {
-  it('registers all 76 ciphers', () => {
-    expect(ciphers()).toHaveLength(76)
+  it('registers all built-in ciphers', () => {
+    expect(ciphers()).toHaveLength(builtinCiphers.length)
     for (const name of [
       'caesar',
       'rot13',
@@ -89,6 +89,7 @@ describe('registry', () => {
       'a1z26',
       'book',
       'straddling-checkerboard',
+      'vic',
       'tridigital',
       'trifid',
       'enigma',
@@ -2024,6 +2025,127 @@ describe('route', () => {
   })
 })
 
+describe('vic', () => {
+  const vic = create('vic')
+  const options = {
+    key: 'ТОЛЬКО СЛЫШНО НА УЛИЦЕ Г',
+    date: '391945',
+    personalNumber: 13,
+    nulls: '214',
+  }
+  const encoding = { ...options, indicator: '20818' }
+
+  /** David Kahn, Number One From Moscow, lines A to S and figures 1 and 2. */
+  const keys = {
+    a: '20818',
+    b: '39194',
+    c: '91724',
+    d: 'ТОЛЬКОСЛЫШНОНАУЛИЦЕГ',
+    e1: '7420156398',
+    e2: '6871954032',
+    f: '9172408964',
+    g: '6592554252',
+    h: '5938991898',
+    j: '3724891506',
+    k: '4217809772',
+    l: '6385896498',
+    m: '9133750377',
+    n: '0460253047',
+    p: '4062783411',
+    q: '96033183664690475',
+    r: '30274304287712',
+    s: '5073894612',
+    first: [14, 8, 16, 2, 3, 1, 13, 4, 9, 10, 5, 11, 15, 17, 6, 12, 7],
+    second: [5, 13, 2, 9, 7, 6, 14, 8, 3, 12, 10, 11, 1, 4],
+  }
+
+  /** The bisected text from the substitution sheet, before the three nulls. */
+  const plain =
+    'ПРИКРЫТИЯМЫДАЛИУКАЗАНИЕПЕРЕДАТЬВАМТРИТЫСЯЧИМЕСТНЫХ.ПЕРЕДТЕМКАКИХВЛОЖИТЬВКАКОЕЛИБО' +
+    'ДЕЛОПОСОВЕТУИТЕСЬСНАМИ,СООБЩИВХАРАКТЕРИСТИКУЭТОГОДЕЛА.3.ПОВАШЕИПРОСЬБЕРЕЦЕПТУРУ' +
+    'ИЗГОТОВЛЕНИЯМЯГКОИПЛЕНКИИНОВОСТЕИПЕРЕДАДИМОТДЕЛЬНОВМЕСТЕСПИСЬМОММАТЕРИ.4.ГАММЫВЫСЫЛАТЬ' +
+    'ВАМРАНО.КОРОТКИЕПИСЬМАШИФРУИТЕ,АПОБОЛЬШЕТИРЕДЕЛАИТЕСОВСТАВКАМИ.ВСЕДАННЫЕОСЕБЕ,МЕСТО' +
+    'РАБОТЫ,АДРЕСИТ.Д.ВОДНОИШИФРОВКЕПЕРЕДАВАТЬНЕЛЬЗЯ.ВСТАВКИПЕРЕДАВАИТЕОТДЕЛЬНО.5.ПОСЫЛКУ' +
+    'ЖЕНЕПЕРЕДАЛИЛИЧНО.ССЕМЬЕИВСЕБЛАГОПОЛУЧНО.ЖЕЛАЕМУСПЕХА.ПРИВЕТОТТОВАРИЩЕИ№1ДРОБЬО3ДЕКАБРЯ' +
+    '^1.ПОЗДРАВЛЯЕМСБЛАГОПОЛУЧНЫМПРИБЫТИЕМ.ПОДТВЕРЖДАЕМПОЛУЧЕНИЕВАШЕГОПИСЬМАВАДРЕС,,В*В,,' +
+    'ИПРОЧТЕНИЕПИСЬМА№1.2.ДЛЯОРГАНИЗАЦИИ'
+
+  /** Read figure 2 by column number. The photograph in figure 3 is smudged. */
+  const message = `14546 36056 64211 08919 18710 71187 71215 02906 66036 10922
+    11375 61238 65634 39175 37378 31013 22596 19291 17463 23551
+    88527 10130 01767 12366 16669 97846 76559 50062 91171 72332
+    19262 69849 90251 11576 46121 24666 05902 19229 56150 23521
+    51911 78912 32939 31966 12096 12060 89748 25362 43167 99841
+    76271 31154 26838 77221 58343 61164 14349 01241 26269 71578
+    31734 27562 51236 12982 18089 66218 22577 09454 81216 71953
+    26986 89779 54197 11990 23881 48884 22165 62992 36449 41742
+    30267 77614 31565 30902 85812 16112 93312 71220 60369 12872
+    12458 19081 97117 70107 06391 71114 19459 59586 80317 07522
+    76509 11111 36990 32666 04411 51532 91184 23162 82011 19185
+    56110 28876 76718 03563 28222 31674 39023 07623 93513 97175
+    29816 95761 69483 32951 97686 34992 61109 95090 24092 71008
+    90061 14790 15154 14655 29011 57206 77195 01256 69250 62901
+    39179 71229 23299 84164 45900 42227 65853 17591 60182 06315
+    65812 01378 14566 87719 92507 79517 99651 82155 58118 67197
+    30015 70687 36201 56531 56721 26306 87185 91796 51341 07796
+    76655 62716 33588 21932 16224 87721 85519 23191 20665 45140
+    66098 60959 71521 02334 21212 51110 85227 98768 11125 05321
+    53152 14191 12166 12715 03116 43041 74822 72759 29130 21947
+    15764 96851 20818 22370 11391 83520 62297`
+
+  it('reproduces the worksheet and all 207 groups from the hollow nickel', () => {
+    expect(deriveVicKeys(encoding)).toEqual(keys)
+    expect(vic.encode(plain, encoding).text).toBe(message.replaceAll(/\s/g, ''))
+    const decoded = vic.decode(message, options)
+    expect(decoded.text).toBe(plain)
+    expect(decoded.options).toMatchObject({ indicator: '20818', keys })
+  })
+
+  it.each([{ personalNumber: 12 }, { date: '191945' }])(
+    'keeps the worksheet with wrong settings %o',
+    (change) => {
+      const wrong = { ...options, ...change }
+      const result = vic.decode(message, wrong)
+      expect(result.text).not.toBe(plain)
+      expect(result.options.keys).toEqual(deriveVicKeys({ ...wrong, indicator: '20818' }))
+      expect(result.options.keys).not.toEqual(keys)
+    },
+  )
+
+  it('undoes short rows, repeated staircases and runs of digits', () => {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.0123456789'
+    let seed = 41
+    let text = ''
+    for (let i = 0; i < 180; i++) {
+      seed = (seed * 16807) % 2147483647
+      text += alphabet[seed % alphabet.length]
+      const settings = {
+        key: 'TWAS THE NIGHT BEFORE CH',
+        date: `01010${i % 10}`,
+        personalNumber: 2,
+      }
+      const encoded = vic.encode(text, { ...settings, indicator: '00123' })
+      expect(vic.decode(encoded.text, settings).text).toBe(text)
+    }
+  })
+
+  it('rejects missing or malformed groups and a tableau wider than the worksheet', () => {
+    expect(() => vic.encode('Я', options)).toThrow(MissingOptionError)
+    expect(() => vic.decode('1234', options)).toThrow(CipherError)
+    expect(() => vic.decode('12345!', options)).toThrow(CipherError)
+    for (const change of [
+      { key: 'short' },
+      { date: '39194' },
+      { indicator: '0123' },
+      { personalNumber: 0 },
+      { personalNumber: 23 },
+      { nulls: '00x' },
+    ]) {
+      expect(() => vic.encode('Я', { ...encoding, ...change })).toThrow(InvalidOptionError)
+    }
+  })
+})
+
 describe('straddling-checkerboard', () => {
   const board = create('straddling-checkerboard')
   const gsmg = { key: 'FUBCDORA.LETHINGKYMVPS/JQZXW', blanks: '14' }
@@ -2292,6 +2414,7 @@ describe('edge cases', () => {
     hill: { key: 'TEST' },
     nihilist: { key: 'TEST' },
     'fractionated-morse': { key: 'TEST' },
+    vic: { key: 'TWASTHENIGHTBEFORECH', date: '391945', personalNumber: 13, indicator: '20818' },
     tridigital: { key: 'NOVELCRAFT', secondKey: 'DRAGONFLY' },
     columnar: { key: 'TEST' },
     route: { width: 3 },
@@ -8502,6 +8625,7 @@ describe('info().worksOn', () => {
     hill: { key: 'DDCF' },
     nihilist: { key: 'RUSSIAN', square: 'ZEBRAS' },
     'fractionated-morse': { key: 'ROUNDTABLE' },
+    vic: { key: 'TWASTHENIGHTBEFORECH', date: '391945', personalNumber: 13, indicator: '20818' },
     tridigital: { key: 'NOVELCRAFT', secondKey: 'DRAGONFLY' },
     columnar: { key: 'ZEBRA' },
     route: { width: 3 },

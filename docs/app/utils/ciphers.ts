@@ -65,6 +65,7 @@ const PRESENTATION: Record<
   bifid: { icon: "i-lucide-grid-3x3", blurb: "Polybius coordinates, split and re-read", sample: "FLEE AT ONCE", options: { key: "BICONDITIONAL", period: 5 } },
   trifid: { icon: "i-lucide-box", blurb: "A cube of letters, coordinates mixed in threes", sample: "AIDE TOI LE CIEL", options: { key: "FELIX MARIE DELASTELLE", period: 5 } },
   "straddling-checkerboard": { icon: "i-lucide-hash", blurb: "The VIC board, one digit for common letters and two for the rest", sample: "ATTACK AT DAWN" },
+  vic: { icon: "i-lucide-coins", blurb: "Two transpositions and five digits hiding in plain sight", sample: "MEETATNINE", options: { key: "TWASTHENIGHTBEFORECH", date: "391945", personalNumber: 13, indicator: "20818" } },
   tridigital: { icon: "i-lucide-dice-3", blurb: "Three letters to a digit, and the tenth digit is a space", sample: "THE IDES OF MARCH", options: { key: "NOVELCRAFT", secondKey: "DRAGONFLY" } },
   enigma: { icon: "i-lucide-keyboard", blurb: "Wehrmacht M3, rotors I II III, reflector B", sample: "ATTACK AT DAWN", options: { positions: "MCK", rings: "BDF", plugboard: "AV BS CG" } },
   aes: { icon: "i-lucide-blocks", blurb: "AES, every 16-byte block on its own", sample: "ATTACK AT DAWN", options: { key: "2b7e151628aed2a6abf7158809cf4f3c" } },

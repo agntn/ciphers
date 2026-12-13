@@ -39,6 +39,7 @@ export const builtinCiphers = [
   'bifid',
   'trifid',
   'straddling-checkerboard',
+  'vic',
   'tridigital',
   'enigma',
   'aes',

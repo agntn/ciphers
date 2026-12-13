@@ -12,6 +12,7 @@
   "include": [
     "build.config.ts",
     "vite.config.ts",
+    "scripts/**/*.ts",
     "src/**/*.ts",
     "extensions/**/*.ts",
     "test/**/*.ts",

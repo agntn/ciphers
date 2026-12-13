@@ -1,9 +1,5 @@
-import {
-  asciiLookalikes,
-  characterNames,
-  confusablePrototypes,
-  unicodeScripts,
-} from './confusables.ts'
+import { characterName } from './character-name.ts'
+import { asciiLookalikes, confusablePrototypes, unicodeScripts } from './confusables.ts'
 import { InvalidOptionError } from './errors.ts'
 
 /** Why a character is on the list. */
@@ -20,7 +16,7 @@ export interface SuspiciousCharacter {
   readonly kind: CharacterKind
   /** Unicode script, such as `Cyrillic`, or `Common` and `Inherited`. */
   readonly script: string
-  /** Unicode name, for invisible characters and lookalikes; other letters go by `script` alone. */
+  /** Unicode name where assigned. Controls go by their labels. */
   readonly name?: string
   /** The ASCII it is taken for, `o` for a Cyrillic U+043E. */
   readonly lookalike?: string
@@ -204,20 +200,6 @@ function kindOf(character: string, script: string, expected: string): CharacterK
 }
 
 /**
- * The Unicode name of a listed character, where the table or a rule has one.
- *
- * @param codePoint - Its code point.
- * @returns {string | undefined} The name.
- */
-function nameOf(codePoint: number): string | undefined {
-  if (codePoint >= 0xfe00 && codePoint <= 0xfe0f) return `VARIATION SELECTOR-${codePoint - 0xfdff}`
-  if (codePoint >= 0xe0100 && codePoint <= 0xe01ef) {
-    return `VARIATION SELECTOR-${codePoint - 0xe00ef}`
-  }
-  return characterNames().get(codePoint)
-}
-
-/**
  * The UTF-16 offsets inside emoji, whose joiners and variation selectors are doing their job.
  *
  * @param text - Any text.
@@ -280,7 +262,7 @@ function listedCharacter(
   place: Readonly<Pick<SuspiciousCharacter, 'kind' | 'script' | 'position'>>,
 ): SuspiciousCharacter {
   const codePoint = character.codePointAt(0) ?? 0
-  const name = nameOf(codePoint)
+  const name = characterName(codePoint)
   const lookalike = place.kind === 'invisible' ? undefined : asciiLookalikes().get(codePoint)
   return {
     character,

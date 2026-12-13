@@ -281,14 +281,16 @@ describe('recoverKey', () => {
 describe('recoverKey with homophonic', () => {
   const PLAIN = `${SCANDAL} ${GRIT}`
 
-  it('reads back over 90% of the letters with 50 to 90 symbols', () => {
-    for (const symbols of [50, 70, 90]) {
+  it.each([50, 70, 90])(
+    'reads back over 90% of the letters with %i symbols',
+    (symbols) => {
       const ciphertext = homophonic(PLAIN, symbols).join(' ')
       const [best] = recoverKey(ciphertext, { cipher: 'homophonic', limit: 1 }).candidates
 
       expect(sameLetters(best!.text, PLAIN.toUpperCase())).toBeGreaterThan(0.9)
-    }
-  }, 30_000)
+    },
+    30_000,
+  )
 
   it('scores symbols in no order near the fit of the same symbols shuffled', () => {
     for (const [start, symbols, length] of [

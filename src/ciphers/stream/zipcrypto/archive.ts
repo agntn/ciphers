@@ -1,3 +1,4 @@
+import { charsets } from '@agntn/encodings/charsets'
 import type { Bytes } from '../../../core/block-mode.ts'
 import { CipherError } from '../../../core/errors.ts'
 
@@ -137,10 +138,6 @@ function checkEnd(bytes: Bytes, end: number): void {
   }
 }
 
-/** Code page 437 from 0x80 up, what APPNOTE says a name without flag bit 11 is written in. */
-const CP437_HIGH =
-  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0'
-
 /**
  * A file name: UTF-8 when it decodes, since Info-ZIP on Unix skips bit 11, or else code page 437.
  *
@@ -150,14 +147,11 @@ const CP437_HIGH =
  */
 function readName(bytes: Bytes, flags: number): string {
   const strict = (flags & FLAG.utf8) === 0
+  const name = Uint8Array.from(bytes)
   try {
-    return new TextDecoder('utf-8', { fatal: strict, ignoreBOM: true }).decode(
-      Uint8Array.from(bytes),
-    )
+    return new TextDecoder('utf-8', { fatal: strict, ignoreBOM: true }).decode(name)
   } catch {
-    return String.fromCodePoint(
-      ...bytes.map((byte) => (byte < 0x80 ? byte : CP437_HIGH.codePointAt(byte - 0x80)!)),
-    )
+    return charsets.toText(name, { codepage: 'ibm437' })
   }
 }
 

@@ -381,6 +381,14 @@ describe('CLI analysis', () => {
     },
   )
 
+  it('keeps the last newline of the cover separate from the one conceal prints', () => {
+    const args = ['conceal', 'Hi', '--cover', 'A cover.\n']
+    const { output } = JSON.parse(runCli([...args, '--json']).stdout) as { output: string }
+
+    expect(output.endsWith('cover.\n')).toBe(true)
+    expect(runCli(args).stdout).toBe(`${output}\n`)
+  })
+
   it('takes a scheme of its own on the command line', () => {
     const own = ['--symbols', 'U+200C U+200B', '--digits', '8']
     const hidden = runCli(['conceal', 'Hi', ...own]).stdout

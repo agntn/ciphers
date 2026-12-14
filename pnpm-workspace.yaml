@@ -29,7 +29,7 @@ catalogs:
     '@agntn/tools': 0.4.2
     '@modelcontextprotocol/sdk': 1.32.2
     '@modelcontextprotocol/server': 2.4.0
-    '@nuxtjs/mcp-toolkit': 0.24.4
+    '@nuxtjs/mcp-toolkit': 0.24.6
     '@vueuse/core': 14.4.0
     agents: 0.33.0
     better-sqlite3: 12.11.1
@@ -47,14 +47,14 @@ catalogs:
     '@iconify-json/vscode-icons': 1.2.96
     '@modelcontextprotocol/client': 2.4.0
     '@nuxt/content': 3.17.0
-    '@nuxt/ui': 4.13.1
+    '@nuxt/ui': 4.13.2
     '@oh-my-pi/pi-coding-agent': 18.4.12
-    '@types/node': 26.6.11
-    ai: 7.0.183
+    '@types/node': 26.6.12
+    ai: 7.0.189
     obuild: 0.4.45
-    shiki: 4.6.0
+    shiki: 4.6.1
     tsx: 4.23.15
-    typebox: 1.4.7
+    typebox: 1.4.9
     typescript: 6.0.3
     wrangler: 4.157.0
 

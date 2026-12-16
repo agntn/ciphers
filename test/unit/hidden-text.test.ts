@@ -118,6 +118,12 @@ describe('readHiddenText', () => {
     )
   })
 
+  it('counts CRLF as one line break, not a whole blank line', () => {
+    const text = 'Cat\r\nOtter\r\n \t\r\nDog\r\nElk'
+    expect(readHiddenText(text, { pick: 'line' })).toBe('CODE')
+    expect(readHiddenText(text, { pick: 'paragraph' })).toBe('CD')
+  })
+
   it('takes any letter with its combining marks and skips what is too short', () => {
     expect(readHiddenText('Żółw e\u0301a\u0301 x', { pick: 'word', letter: 2 })).toBe('óa\u0301')
     expect(readHiddenText('a bb ccc', { pick: 'word', letter: 3 })).toBe('c')

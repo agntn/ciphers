@@ -99,7 +99,7 @@ function units(text: string, unit: 'line' | 'word' | 'sentence' | 'paragraph'): 
   if (unit === 'line') return text.split(/\r\n|\n|\r/)
   if (unit === 'word') return text.split(/\s+/)
   if (unit === 'sentence') return text.split(/(?<=[.!?…]["'”’)\]]*)\s+/u)
-  return text.split(/(?:\r\n|\n|\r)[^\S\r\n]*(?:\r\n|\n|\r)\s*/)
+  return text.split(/(?:\r\n|\n|\r(?!\n))[^\S\r\n]*[\r\n]\s*/)
 }
 
 /**

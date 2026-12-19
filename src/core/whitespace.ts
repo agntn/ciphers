@@ -645,19 +645,6 @@ export function readWhitespace(
 }
 
 /**
- * The bits of a message, grouped the way `readWhitespace` reads them back.
- *
- * @param message - The text to hide.
- * @param framing - How its numbers become bits.
- * @returns {string} `0` and `1`, whole groups only.
- * @throws {InvalidOptionError} When a character does not fit the width.
- */
-function bitsOf(message: string, framing: Readonly<Framing>): string {
-  const scheme = { symbols: BIT_SYMBOLS, digits: framing.digits, unit: framing.unit }
-  return mostSignificantFirst(hideZeroWidth(message, { scheme }), framing)
-}
-
-/**
  * Refuse a cover that cannot carry the bits, or that would add bits of its own.
  *
  * @param lines - The cover's lines.
@@ -710,13 +697,14 @@ export function hideWhitespace(message: string, options: Readonly<HideWhitespace
   const mapping = bitMapping(channel, given)
   const framing = framingOf(given)
   assertCount('perLine', perLine, [1, MAX_BITS_PER_LINE])
-  const characters = mapping.space === '0' ? ' \t' : '\t '
-  const bits = Array.from(bitsOf(message, framing), (bit) => characters[Number(bit)] ?? '')
+  const symbols = mapping.space === '0' ? [' ', '\t'] : ['\t', ' ']
+  const scheme = { symbols, digits: framing.digits, unit: framing.unit }
+  const bits = mostSignificantFirst(hideZeroWidth(message, { scheme }), framing)
   const lines = linesOf(cover)
   assertCover(lines, bits.length, perLine)
   return lines
     .map((line, index) => {
-      const run = bits.slice(index * perLine, (index + 1) * perLine).join('')
+      const run = bits.slice(index * perLine, (index + 1) * perLine)
       return line.content + run + line.ending
     })
     .join('')

@@ -173,6 +173,16 @@ describe('alignTexts', () => {
     expect(rows('a b a', 'a b a')).toEqual([['equal', 0, 3, 0, 3]])
   })
 
+  it('takes the first match even when the next one is exact', () => {
+    const texts = { left: 'GO now', right: 'go GO now' }
+    const map = alignTexts(texts, { compare: 'caseless' })
+    expect(map.rows.map((row) => brief(row))).toEqual([
+      ['equal', 0, 1, 0, 1, 'compared', 'ambiguous'],
+      ['insert', 1, 1, 1, 2],
+      ['equal', 1, 2, 2, 3],
+    ])
+  })
+
   it.each([
     [
       'exact',
@@ -327,14 +337,20 @@ describe('alignTexts', () => {
     expect(checkAlignment(texts, map).valid).toBe(true)
   })
 
-  it('aligns a long letter block and refuses oversized tables without truncation', () => {
+  it('aligns a long insertion with less than 1 MiB of extra buffers', () => {
     const left = 'ABC'.repeat(513)
     const right = 'Z'.repeat(2_944) + left
+    const before = process.memoryUsage().arrayBuffers
     const map = alignTexts({ left, right }, { tokens: 'letters' })
+    const extra = process.memoryUsage().arrayBuffers - before
     expect(map.rows.map((row) => brief(row))).toEqual([
       ['insert', 0, 0, 0, 2_944],
       ['equal', 0, 1_539, 2_944, 4_483],
     ])
+    expect(extra).toBeLessThan(1_048_576)
+  })
+
+  it('refuses oversized inputs even when every letter matches', () => {
     const long = 'a'.repeat(3_000)
     expect(() => alignTexts({ left: long, right: long }, { tokens: 'letters' })).toThrow(
       new CipherError(

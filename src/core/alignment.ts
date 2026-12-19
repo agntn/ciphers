@@ -292,6 +292,58 @@ class Pairing {
   }
 }
 
+/**
+ * Leave room for the tokens still to the left.
+ *
+ * @param shorter - Tokens to match in order.
+ * @param longer - Where to find them.
+ * @returns {Uint32Array | undefined} Latest possible positions, if they all fit.
+ */
+function latestMatches(
+  shorter: readonly AlignmentToken[],
+  longer: readonly AlignmentToken[],
+): Uint32Array | undefined {
+  const latest = new Uint32Array(shorter.length)
+  let j = longer.length - 1
+  for (let i = shorter.length - 1; i >= 0; i -= 1) {
+    while (j >= i && longer[j]!.normalized !== shorter[i]!.normalized) j -= 1
+    if (j < i) return undefined
+    latest[i] = j
+    j -= 1
+  }
+  return latest
+}
+
+/**
+ * A pair is forced when both scans agree.
+ *
+ * @param left - Tokens on the left.
+ * @param right - Tokens on the right.
+ * @yields {Pair} Matched indices and their ambiguity.
+ */
+function* pairTokens(
+  left: readonly AlignmentToken[],
+  right: readonly AlignmentToken[],
+): Generator<Pair> {
+  const swapped = left.length > right.length
+  const shorter = swapped ? right : left
+  const longer = swapped ? left : right
+  const latest = latestMatches(shorter, longer)
+  if (latest === undefined) {
+    const [leftIds = [], rightIds = []] = tokenIds([left, right])
+    yield* new Pairing(leftIds, rightIds).pairs()
+    return
+  }
+
+  let j = 0
+  for (let i = 0; i < shorter.length; i += 1) {
+    while (longer[j]!.normalized !== shorter[i]!.normalized) j += 1
+    const ambiguous = j !== latest[i]
+    yield swapped ? [j, i, ambiguous] : [i, j, ambiguous]
+    j += 1
+  }
+}
+
 /** Collects rows, gluing equal pairs that share their flags into one. */
 class Rows {
   readonly rows: AlignmentRow[] = []
@@ -423,12 +475,10 @@ export function alignTexts(
       `Too long to align: ${left.tokens.length} tokens against ${right.tokens.length} is ${cells} comparisons, over the ${MAX_ALIGNMENT_CELLS} limit. Align one section at a time.`,
     )
   }
-  const [leftIds = [], rightIds = []] = tokenIds([left.tokens, right.tokens])
-  const pairing = new Pairing(leftIds, rightIds)
   const rows = new Rows(left.tokens, right.tokens)
   let i = 0
   let j = 0
-  for (const [index, partner, ambiguous] of pairing.pairs()) {
+  for (const [index, partner, ambiguous] of pairTokens(left.tokens, right.tokens)) {
     rows.gap([i, index], [j, partner])
     rows.equal([index, partner], ambiguous)
     i = index + 1

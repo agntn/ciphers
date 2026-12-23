@@ -1313,7 +1313,7 @@ Co2B
       ['key', { cipher: 'aes-passphrase', text: 'abc' }],
       ['keyLength', { cipher: 'aes-passphrase', text: 'abc', key: 'k', keyLength: 100 }],
       ['iterations', { cipher: 'aes-passphrase', text: 'abc', key: 'k', iterations: 100_001 }],
-      ['digest', { cipher: 'aes-passphrase', text: 'abc', key: 'k', digest: 'sha512' }],
+      ['digest', { cipher: 'aes-passphrase', text: 'abc', key: 'k', digest: 'sha384' }],
       ['key', { cipher: 'openpgp', text: 'abc' }],
       ['key', { cipher: 'cast5', text: 'abc', key: '00'.repeat(4) }],
       ['key', { cipher: 'camellia', text: 'abc' }],
@@ -1714,10 +1714,10 @@ Co2B
     })
     expect(result.isError).not.toBe(true)
     expect(onlyText(result.content).split('\n').slice(0, 4)).toEqual([
-      'Passphrase probe (salt 07616403b897094e, 1 block, 2 tries: digests sha1, sha256 × keyLength 256 × iterations 1):',
-      'Padding held in 1 of 2 tries, about 0.0078 expected by chance. Most printable first:',
+      'Passphrase probe (salt 07616403b897094e, 1 block, 8 tries: kdfs evp, pbkdf2 × digests sha1, sha256 × keyLength 256 × iterations 1, 10000):',
+      'Padding held in 1 of 8 tries, about 0.031 expected by chance. Most printable first:',
       '',
-      '  digest sha256, keyLength 256, iterations 1: pad 2, 100% printable, "ATTACK AT DAWN"',
+      '  kdf evp, digest sha256, keyLength 256, iterations 1: pad 2, 100% printable, "ATTACK AT DAWN"',
     ])
 
     for (const [args, error] of [
@@ -1726,7 +1726,7 @@ Co2B
       [{ text: blob }, 'Invalid arguments'],
       [
         { text: blob, key: 'secret', iterations: [100_000, 99_999, 99_998, 99_997] },
-        'Invalid option iterations=100000,99999,99998,99997: must add up to at most 333333 with 3 digests',
+        'Invalid option iterations=100000,99999,99998,99997: must add up to at most 333333 here',
       ],
       [{ text: 'AAAAAAAAAAAAAAAAAAAAAA==', key: 'secret' }, 'Salted__'],
     ] as const) {

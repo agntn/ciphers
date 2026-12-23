@@ -386,9 +386,13 @@ export interface AesXtsOptions extends ByteCipherOptions {
 export interface AesPassphraseOptions extends ByteCipherOptions {
   /** The passphrase, any text, read as UTF-8. */
   key: string
+  /** `evp` for EVP_BytesToKey, `pbkdf2` for `openssl enc -pbkdf2`. Default: `evp`. */
+  kdf?: 'evp' | 'pbkdf2'
+  /** Hash for the KDF. Default: `md5`, or `sha256` with `pbkdf2`. */
+  digest?: 'md5' | 'sha1' | 'sha256' | 'sha512'
   /** Key length in bits, 128 to 1024 in steps of 32. Default: 256. */
   keyLength?: number
-  /** MD5 passes per derived block, 1 to 100000. Default: 1. */
+  /** Hash passes per derived block, or PBKDF2 iterations, 1 to 100000. Default: 1, or 10000. */
   iterations?: number
   /** Encoding only: 16 hex digits. Default: random. */
   salt?: string

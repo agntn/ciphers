@@ -281,7 +281,7 @@ const cipherOptionRequirements: readonly CipherOptionRequirement[] = [
         'must be 64 or 128 hex digits (two AES-128 or two AES-256 keys: data key, then tweak key)',
     },
   },
-  { ciphers: ['aes-passphrase'], required: ['key'], digests: ['md5', 'sha1', 'sha256'] },
+  { ciphers: ['aes-passphrase'], required: ['key'], digests: ['md5', 'sha1', 'sha256', 'sha512'] },
   { ciphers: ['openpgp'], required: ['key'] },
   {
     ciphers: ['rijndael'],
@@ -629,6 +629,7 @@ const cipherInput = Type.Object(
     tagLength: Type.Optional(
       Type.Enum([32, 48, 64, 80, 96, 112, 128], { description: OPTION_DESCRIPTIONS.tagLength }),
     ),
+    kdf: Type.Optional(Type.Enum(['evp', 'pbkdf2'], { description: OPTION_DESCRIPTIONS.kdf })),
     digest: Type.Optional(
       Type.Enum(
         [
@@ -945,13 +946,13 @@ export const passphraseProbeTool = defineCipherTool({
   name: 'ciphers_passphrase_probe',
   title: 'Probe Passphrase Settings',
   description:
-    'Try one passphrase on a Salted__ blob (base64 starting U2FsdGVkX1, from CryptoJS.AES.encrypt or openssl enc -a) under every EVP_BytesToKey digest, key length and iteration count of a grid. Lists the settings whose padding held, most printable first, next to how many a wrong passphrase would give by chance.',
+    'Try one passphrase on a Salted__ blob (base64 starting U2FsdGVkX1, from CryptoJS.AES.encrypt or openssl enc -a, -pbkdf2 included) under every KDF, digest, key length and iteration count of a grid. Lists the settings whose padding held, most printable first, next to how many a wrong passphrase would give by chance.',
   snippet:
-    'Use ciphers_passphrase_probe when a passphrase is known but not the digest, key length or iterations of a Salted__ blob.',
+    'Use ciphers_passphrase_probe when a passphrase is known but not the KDF, digest, key length or iterations of a Salted__ blob.',
   guidelines: [
-    'Input is the blob and the passphrase as key. The grid defaults to md5, sha1 and sha256, key lengths 128, 192 and 256, and 1 iteration: 9 tries.',
+    'Input is the blob and the passphrase as key. The grid defaults to evp and pbkdf2, md5, sha1, sha256 and sha512, key lengths 128, 192 and 256, and 1 and 10000 iterations: 48 tries.',
     'A wrong setting passes the padding check about once in 255 tries, so read the hits against the expected count: one that reads as text is the setting, and pad 1 with half the bytes unprintable is noise.',
-    'ciphers_decode with cipher aes-passphrase and the digest, keyLength and iterations of a hit returns the whole text.',
+    'ciphers_decode with cipher aes-passphrase and the kdf, digest, keyLength and iterations of a hit returns the whole text.',
   ],
   effect: 'read',
   input: Type.Object(
@@ -965,8 +966,15 @@ export const passphraseProbeTool = defineCipherTool({
         maxLength: MAX_KEY_LENGTH,
         description: 'The passphrase to try, any text, read as UTF-8',
       }),
+      kdfs: Type.Optional(
+        Type.Array(Type.Enum(['evp', 'pbkdf2']), {
+          minItems: 1,
+          maxItems: PROBE_LIST_LIMITS.kdfs,
+          description: OPTION_DESCRIPTIONS.probeKdfs,
+        }),
+      ),
       digests: Type.Optional(
-        Type.Array(Type.Enum(['md5', 'sha1', 'sha256']), {
+        Type.Array(Type.Enum(['md5', 'sha1', 'sha256', 'sha512']), {
           minItems: 1,
           maxItems: PROBE_LIST_LIMITS.digests,
           description: OPTION_DESCRIPTIONS.probeDigests,

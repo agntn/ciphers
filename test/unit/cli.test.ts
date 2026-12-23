@@ -167,8 +167,8 @@ describe('CLI refusals', () => {
       'Invalid arguments at --key: must be 32, 48 or 64 hex digits (AES-128, AES-192 or AES-256)',
     )
     expectRefusal(
-      ['encode', 'aes-passphrase', 'abc', '--key', 'secret', '--digest', 'sha512'],
-      'Invalid arguments at --digest: aes-passphrase takes md5, sha1, sha256',
+      ['encode', 'aes-passphrase', 'abc', '--key', 'secret', '--digest', 'sha384'],
+      'Invalid arguments at --digest: aes-passphrase takes md5, sha1, sha256, sha512',
     )
   })
 })

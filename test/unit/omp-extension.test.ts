@@ -248,7 +248,7 @@ describe('OMP extension', () => {
     await accepts('ciphers_passphrase_probe', { text: blob, key: 'secret', keyLengths: [1024] })
     await accepts('ciphers_passphrase_probe', { text: blob, key: 'secret', iterations: [1, 2] })
     await rejects('ciphers_passphrase_probe', { text: blob, key: '' })
-    await rejects('ciphers_passphrase_probe', { text: blob, key: 'secret', digests: ['sha512'] })
+    await rejects('ciphers_passphrase_probe', { text: blob, key: 'secret', digests: ['sha384'] })
     await rejects('ciphers_passphrase_probe', { text: blob, key: 'secret', digests: [] })
     await rejects('ciphers_passphrase_probe', { text: blob, key: 'secret', keyLengths: [100] })
     await rejects('ciphers_passphrase_probe', { text: blob, key: 'secret', iterations: [0] })

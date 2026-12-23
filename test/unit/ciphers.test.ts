@@ -4736,8 +4736,35 @@ describe('aes-passphrase', () => {
         blob,
       )
       expect(() => aes.decode(blob, { key: 'secret', keyLength })).toThrow(
-        /wrong passphrase, digest, keyLength or iterations/,
+        /wrong passphrase, kdf, digest, keyLength or iterations/,
       )
+    }
+  })
+
+  /** Output of `openssl enc -a -pbkdf2` 4.1.1, the second with `-iter 100000 -md sha512`. */
+  it('opens what openssl enc -pbkdf2 writes', () => {
+    for (const [text, options, blob] of [
+      [
+        'hello pbkdf2 test',
+        { key: 'LANTERN' },
+        'U2FsdGVkX199tve3aECFWSYQHzOx9PVndmYX3SUfwAhy4SNPqVZOKJcgAmHwf2KZ',
+      ],
+      [
+        'ATTACK AT DAWN',
+        { key: 'secret', digest: 'sha512', iterations: 100_000 },
+        'U2FsdGVkX195QK+iybRojU4m/l0C5eV5SWvP9fq9eco=',
+      ],
+      [
+        'ATTACK AT DAWN',
+        { key: 'secret', digest: 'sha1', keyLength: 128 },
+        'U2FsdGVkX18vWlYUX8v+kTHGRBD7Mutti6NX0nCmKlQ=',
+      ],
+    ] as const) {
+      const decoded = aes.decode(blob, { ...options, kdf: 'pbkdf2' })
+      expect(decoded.text).toBe(text)
+      expect(decoded.options).toMatchObject({ kdf: 'pbkdf2', digest: 'sha256', ...options })
+      expect(aes.encode(text, { ...decoded.options }).text).toBe(blob)
+      expect(() => aes.decode(blob, options)).toThrow(CipherError)
     }
   })
 
@@ -4750,6 +4777,7 @@ describe('aes-passphrase', () => {
         key: 'secret',
         mode: 'cbc',
         salt: 'fc487e16eb491006',
+        kdf: 'evp',
         digest: 'md5',
         keyLength: 256,
         iterations: 1,
@@ -4780,7 +4808,7 @@ describe('aes-passphrase', () => {
 
   it('names what is wrong with a ciphertext it cannot open', () => {
     expect(() => aes.decode(dawn, { key: 'wrong' })).toThrow(
-      /padding: wrong passphrase, digest, keyLength or iterations/,
+      /padding: wrong passphrase, kdf, digest, keyLength or iterations/,
     )
     expect(() => aes.decode(wide, { key: 'secret', keyLength: 1024 })).toThrow(CipherError)
     expect(() => aes.decode('U2FsdGVkX1-BI0Vn', { key: 'secret' })).toThrow(
@@ -4796,6 +4824,7 @@ describe('aes-passphrase', () => {
   it('refuses options outside what the format takes', () => {
     expect(() => aes.encode('x', {})).toThrow(MissingOptionError)
     for (const options of [
+      { key: 'secret', kdf: 'scrypt' },
       { key: 'secret', keyLength: 96 },
       { key: 'secret', keyLength: 100 },
       { key: 'secret', keyLength: 1056 },
@@ -4803,7 +4832,7 @@ describe('aes-passphrase', () => {
       { key: 'secret', iterations: 1.5 },
       { key: 'secret', iterations: 100_001 },
       { key: 'secret', salt: '0123' },
-      { key: 'secret', digest: 'sha512' },
+      { key: 'secret', digest: 'sha384' },
       { key: 'secret', digest: 'SHA256' },
       { key: 'secret', digest: 'toString' },
     ]) {

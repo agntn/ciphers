@@ -1,5 +1,12 @@
 import { base64 } from '@agntn/encodings/base64'
-import { Md5Hasher, Sha1Hasher, Sha256Hasher, evpBytesToKey } from '@agntn/hashes'
+import {
+  Md5Hasher,
+  Sha1Hasher,
+  Sha256Hasher,
+  Sha512Hasher,
+  evpBytesToKey,
+  pbkdf2,
+} from '@agntn/hashes'
 import type { CipherBaseOptions, CipherInfo, CipherResult } from '../../../core/types.ts'
 import { getOpt } from '../../../core/types.ts'
 import { Cipher } from '../../../core/cipher.ts'
@@ -33,17 +40,31 @@ const MAGIC = [0x53, 0x61, 0x6c, 0x74, 0x65, 0x64, 0x5f, 0x5f]
 /** 32 CryptoJS words; AES runs 38 rounds on a key that wide. */
 export const MAX_PASSPHRASE_KEY_LENGTH = 1024
 
-/** Keeps one call with the widest key well under a second of hashing. */
+/** Keeps one call with the widest key near a second, PBKDF2 over SHA-512 included. */
 export const MAX_PASSPHRASE_ITERATIONS = 100_000
 
-/** EVP_BytesToKey hashes: MD5 for CryptoJS, SHA-256 for `openssl enc` since 1.1.0. */
-const DIGESTS = { md5: Md5Hasher, sha1: Sha1Hasher, sha256: Sha256Hasher }
+/** KDF hashes: MD5 for CryptoJS, SHA-256 for `openssl enc` since 1.1.0. */
+const DIGESTS = { md5: Md5Hasher, sha1: Sha1Hasher, sha256: Sha256Hasher, sha512: Sha512Hasher }
+
+/** What a blob takes when nobody says: CryptoJS for `evp`, `openssl enc -pbkdf2` for `pbkdf2`. */
+const KDF_DEFAULTS = {
+  evp: { digest: 'md5', iterations: 1 },
+  pbkdf2: { digest: 'sha256', iterations: 10_000 },
+} as const
+
+/** A KDF `kdf` names. */
+export type PassphraseKdf = keyof typeof KDF_DEFAULTS
 
 /** A hash `digest` names. */
 export type PassphraseDigest = keyof typeof DIGESTS
 
 /** The KDF settings a passphrase blob does not record. */
-export type PassphraseSettings = { digest: PassphraseDigest; keyLength: number; iterations: number }
+export type PassphraseSettings = {
+  kdf: PassphraseKdf
+  digest: PassphraseDigest
+  keyLength: number
+  iterations: number
+}
 
 /**
  * The passphrase in `key`, any text but empty.
@@ -59,23 +80,32 @@ export function readPassphrase(options: Readonly<CipherBaseOptions>): string {
   return key
 }
 
-function readDigest(options: Readonly<CipherBaseOptions>): PassphraseDigest {
-  const digest = getOpt<unknown>(options, 'digest', 'md5')
+function readKdf(options: Readonly<CipherBaseOptions>): PassphraseKdf {
+  const kdf = getOpt<unknown>(options, 'kdf', 'evp')
+  if (typeof kdf !== 'string' || !Object.hasOwn(KDF_DEFAULTS, kdf)) {
+    throw new InvalidOptionError('kdf', kdf, 'must be evp or pbkdf2')
+  }
+  return kdf as PassphraseKdf
+}
+
+function readDigest(options: Readonly<CipherBaseOptions>, kdf: PassphraseKdf): PassphraseDigest {
+  const digest = getOpt<unknown>(options, 'digest', KDF_DEFAULTS[kdf].digest)
   if (typeof digest !== 'string' || !Object.hasOwn(DIGESTS, digest)) {
-    throw new InvalidOptionError('digest', digest, 'must be md5, sha1 or sha256')
+    throw new InvalidOptionError('digest', digest, 'must be md5, sha1, sha256 or sha512')
   }
   return digest as PassphraseDigest
 }
 
 /**
- * Digest, key length and iterations from the options, each checked against what the format takes.
+ * KDF, digest, key length and iterations from the options, each checked against the format.
  *
- * @param options - Cipher options; left out, each takes its default.
+ * @param options - Cipher options; left out, each takes the default of its KDF.
  * @returns {PassphraseSettings} The settings.
- * @throws {InvalidOptionError} For a digest, key length or iteration count out of range.
+ * @throws {InvalidOptionError} For a KDF, digest, key length or iteration count out of range.
  */
 export function readPassphraseSettings(options: Readonly<CipherBaseOptions>): PassphraseSettings {
-  const digest = readDigest(options)
+  const kdf = readKdf(options)
+  const digest = readDigest(options, kdf)
   const keyLength = getOpt<unknown>(options, 'keyLength', 256)
   if (
     !Number.isInteger(keyLength) ||
@@ -89,7 +119,7 @@ export function readPassphraseSettings(options: Readonly<CipherBaseOptions>): Pa
       `must be 128 to ${MAX_PASSPHRASE_KEY_LENGTH} bits in steps of 32 (CryptoJS keySize times 32)`,
     )
   }
-  const iterations = getOpt<unknown>(options, 'iterations', 1)
+  const iterations = getOpt<unknown>(options, 'iterations', KDF_DEFAULTS[kdf].iterations)
   if (
     !Number.isInteger(iterations) ||
     (iterations as number) < 1 ||
@@ -102,6 +132,7 @@ export function readPassphraseSettings(options: Readonly<CipherBaseOptions>): Pa
     )
   }
   return {
+    kdf,
     digest,
     keyLength: keyLength as number,
     iterations: iterations as number,
@@ -121,21 +152,22 @@ function readSalt(options: Readonly<CipherBaseOptions>): Bytes {
 }
 
 /**
- * EVP_BytesToKey output, which a key of any length and the IV after it take from the front.
+ * KDF output, which a key of any length and the IV after it take from the front.
  *
  * @param passphrase - The passphrase, hashed as UTF-8.
  * @param salt - The 8-byte salt.
- * @param settings - Digest, iterations and number of bytes to derive.
+ * @param settings - KDF, digest, iterations and number of bytes to derive.
  * @returns {Bytes} The derived bytes.
  */
 export function deriveKeyStream(
   passphrase: string,
   salt: Bytes,
-  settings: Readonly<Pick<PassphraseSettings, 'digest' | 'iterations'> & { length: number }>,
+  settings: Readonly<Omit<PassphraseSettings, 'keyLength'> & { length: number }>,
 ): Bytes {
   const Hasher = DIGESTS[settings.digest]
+  const derive = settings.kdf === 'pbkdf2' ? pbkdf2 : evpBytesToKey
   return [
-    ...evpBytesToKey(
+    ...derive(
       () => new Hasher(),
       new TextEncoder().encode(passphrase),
       Uint8Array.from(salt),
@@ -151,11 +183,7 @@ function deriveKey(
   settings: Readonly<PassphraseSettings>,
 ): { key: Bytes; iv: Bytes } {
   const keyBytes = settings.keyLength / 8
-  const derived = deriveKeyStream(passphrase, salt, {
-    digest: settings.digest,
-    iterations: settings.iterations,
-    length: keyBytes + BLOCK_SIZE,
-  })
+  const derived = deriveKeyStream(passphrase, salt, { ...settings, length: keyBytes + BLOCK_SIZE })
   return { key: derived.slice(0, keyBytes), iv: derived.slice(keyBytes) }
 }
 
@@ -194,7 +222,7 @@ export function readSaltedCiphertext(text: string): { salt: Bytes; body: Bytes }
  *
  * @param passphrase - The passphrase as passed.
  * @param salt - The 8-byte salt.
- * @param options - The plain byte format, digest, key length and iterations.
+ * @param options - The plain byte format and the KDF settings.
  * @returns {Record<string, unknown>} The result options.
  */
 function resultOptions(
@@ -223,7 +251,7 @@ export class AesPassphrase extends Cipher {
       name: 'aes-passphrase',
       label: 'AES (passphrase)',
       description:
-        'What CryptoJS.AES.encrypt(message, passphrase) and openssl enc -a write: base64 starting U2FsdGVkX1 (Salted__, an 8-byte salt), AES-CBC with PKCS#7, key and IV from the passphrase through EVP_BytesToKey over MD5, or over the SHA-1 or SHA-256 that digest picks. UTF-8 text in, base64 out',
+        'What CryptoJS.AES.encrypt(message, passphrase) and openssl enc -a write: base64 starting U2FsdGVkX1 (Salted__, an 8-byte salt), AES-CBC with PKCS#7, key and IV from the passphrase through EVP_BytesToKey over MD5 or the hash digest picks. kdf pbkdf2 opens openssl enc -pbkdf2. UTF-8 text in, base64 out',
       category: 'block',
       family: 'substitution-permutation',
       selfInverse: false,
@@ -236,12 +264,20 @@ export class AesPassphrase extends Cipher {
           description: 'The passphrase, any text, read as UTF-8',
         },
         {
+          name: 'kdf',
+          type: 'string',
+          required: false,
+          default: 'evp',
+          description:
+            'evp for EVP_BytesToKey, as in CryptoJS and plain openssl enc, or pbkdf2, as in openssl enc -pbkdf2 and -iter',
+        },
+        {
           name: 'digest',
           type: 'string',
           required: false,
           default: 'md5',
           description:
-            'Hash for EVP_BytesToKey: md5 as in CryptoJS and openssl enc before 1.1.0, sha256 as in openssl enc since, or sha1',
+            'Hash for the KDF: md5 as in CryptoJS and openssl enc before 1.1.0, sha256 as in openssl enc since, sha1 or sha512. With kdf pbkdf2 the default is sha256',
         },
         {
           name: 'keyLength',
@@ -255,7 +291,7 @@ export class AesPassphrase extends Cipher {
           type: 'number',
           required: false,
           default: 1,
-          description: `Hash passes per derived block, 1 to ${MAX_PASSPHRASE_ITERATIONS}: CryptoJS EvpKDF.cfg.iterations`,
+          description: `1 to ${MAX_PASSPHRASE_ITERATIONS}. With evp, hash passes per derived block: CryptoJS EvpKDF.cfg.iterations. With pbkdf2, the N of openssl enc -iter, 10000 by default`,
         },
         {
           name: 'salt',
@@ -306,7 +342,7 @@ export class AesPassphrase extends Cipher {
         )
       } catch {
         throw new CipherError(
-          '[aes-passphrase] Decrypted blocks do not end in PKCS#7 padding: wrong passphrase, digest, keyLength or iterations',
+          '[aes-passphrase] Decrypted blocks do not end in PKCS#7 padding: wrong passphrase, kdf, digest, keyLength or iterations',
         )
       }
       return {

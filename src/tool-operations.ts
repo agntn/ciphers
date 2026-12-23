@@ -118,6 +118,7 @@ export type CipherToolParams = {
   pick?: 'word' | 'letter'
   start?: number
   tagLength?: number
+  kdf?: 'evp' | 'pbkdf2'
   digest?:
     | 'md5'
     | 'sha1'
@@ -200,7 +201,7 @@ export const MAX_CRIB_KNOWN_LENGTH = MAX_CRIB_CIPHERTEXT_DIGITS / 2
 /** Most places a crib drag returns. */
 export const MAX_CRIB_LIMIT = 50
 /** Longest list of each kind a passphrase probe takes. */
-export const PROBE_LIST_LIMITS = { digests: 3, keyLengths: 29, iterations: 32 } as const
+export const PROBE_LIST_LIMITS = { kdfs: 2, digests: 4, keyLengths: 29, iterations: 32 } as const
 /** Hex digits a probe hit shows of plaintext that is not UTF-8. */
 const PROBE_HEX_PREVIEW = 32
 /** Hidden text readings the ranking prints, most like the language first. */
@@ -250,20 +251,23 @@ export const OPTION_DESCRIPTIONS = {
   aad: 'Hex data the tag covers but the cipher leaves in the clear',
   counter: 'Counter for the first 64 bytes of the stream',
   tagLength: 'Authentication tag length in bits',
+  kdf: 'AES-passphrase only: evp (default), or pbkdf2 for openssl enc -pbkdf2 and -iter',
   digest: 'Hash for AES passphrase derivation or OpenPGP encoding',
   algorithm: 'Block cipher for OpenPGP encoding',
   count: 'Number of bytes the OpenPGP S2K hashes',
   keyLength: 'AES passphrase key length in bits',
-  iterations: 'AES-passphrase only: hash passes per derived block',
+  iterations: 'AES-passphrase only: hash passes per derived block, or the PBKDF2 count',
   keys: 'Three ZipCrypto internal keys in hex instead of the password',
   entry: 'File name inside the ZIP archive',
   method: 'Compression method when writing a ZIP entry',
   salt: 'Salt in hex for encoding. Decoding reads it from the message',
   maxPeriod: `Longest key length to try, 2 to ${MAX_PERIOD} (default 20)`,
-  probeDigests: 'EVP_BytesToKey hashes to try: md5, sha1, sha256 (default all three)',
+  probeKdfs:
+    'KDFs to try: evp for EVP_BytesToKey, pbkdf2 for openssl enc -pbkdf2 and -iter (default both)',
+  probeDigests: 'KDF hashes to try: md5, sha1, sha256, sha512 (default all four)',
   probeKeyLengths:
     'Key lengths in bits to try, each 128 to 1024 in steps of 32, CryptoJS keySize times 32 (default 128, 192 and 256)',
-  probeIterations: `Hash passes per derived block to try, each 1 to 100000, up to ${PROBE_LIST_LIMITS.iterations} counts adding up to at most 1000000 across the digests (default 1)`,
+  probeIterations: `Iteration counts to try, each 1 to 100000, up to ${PROBE_LIST_LIMITS.iterations} of them adding up to at most 333333 across the default kdfs, digests and keyLengths (default 1 and 10000)`,
   period: 'Letters per group or per turn of the Alberti disk',
 } as const
 
@@ -312,6 +316,7 @@ function cipherOptions(params: Readonly<CipherToolParams>): Record<string, unkno
     'pick',
     'start',
     'tagLength',
+    'kdf',
     'digest',
     'algorithm',
     'count',
@@ -696,7 +701,7 @@ export function quotedPreview(text: string, length: number = BRUTE_PREVIEW_LENGT
  * @returns {string} The line, indented.
  */
 function probeHitLine(hit: Readonly<CiphersModule.PassphraseProbeHit>): string {
-  const settings = `digest ${hit.digest}, keyLength ${hit.keyLength}, iterations ${hit.iterations}`
+  const settings = `kdf ${hit.kdf}, digest ${hit.digest}, keyLength ${hit.keyLength}, iterations ${hit.iterations}`
   const reading =
     hit.text === undefined
       ? `not UTF-8, hex ${hit.hex.slice(0, PROBE_HEX_PREVIEW)}${hit.hex.length > PROBE_HEX_PREVIEW ? '…' : ''}`
@@ -727,11 +732,11 @@ export function formatPassphraseProbe(
   const probe = library.probePassphrase(text, passphrase, grid)
   const expected = `about ${Number(probe.expected.toPrecision(2))} expected by chance`
   const lines = [
-    `Passphrase probe (salt ${probe.salt}, ${probe.blocks} ${probe.blocks === 1 ? 'block' : 'blocks'}, ${probe.tries} tries: digests ${probe.digests.join(', ')} × keyLength ${probe.keyLengths.join(', ')} × iterations ${probe.iterations.join(', ')}):`,
+    `Passphrase probe (salt ${probe.salt}, ${probe.blocks} ${probe.blocks === 1 ? 'block' : 'blocks'}, ${probe.tries} tries: kdfs ${probe.kdfs.join(', ')} × digests ${probe.digests.join(', ')} × keyLength ${probe.keyLengths.join(', ')} × iterations ${probe.iterations.join(', ')}):`,
   ]
   if (probe.hits.length === 0) {
     lines.push(
-      `Padding held in none of ${probe.tries} tries (${expected}): a wrong passphrase, settings outside this grid, or not this format. openssl enc -pbkdf2 and -iter derive the key with PBKDF2, which aes-passphrase does not take.`,
+      `Padding held in none of ${probe.tries} tries (${expected}): a wrong passphrase, settings outside this grid, or not this format. openssl enc -iter takes any count, and only the iterations listed above were tried.`,
     )
     return { content: [{ type: 'text', text: lines.join('\n') }] }
   }
@@ -740,7 +745,7 @@ export function formatPassphraseProbe(
     '',
     ...probe.hits.map((hit) => probeHitLine(hit)),
     '',
-    'A wrong setting passes the padding check about once in 255 tries, nearly always with pad 1, and decrypts to bytes that are not text. ciphers_decode with cipher aes-passphrase, the same key and the digest, keyLength and iterations of a hit returns its whole text.',
+    'A wrong setting passes the padding check about once in 255 tries, nearly always with pad 1, and decrypts to bytes that are not text. ciphers_decode with cipher aes-passphrase, the same key and the kdf, digest, keyLength and iterations of a hit returns its whole text.',
   )
   return { content: [{ type: 'text', text: lines.join('\n') }] }
 }

@@ -23,9 +23,9 @@ catalog:
 # One version per name for the library and docs/, which bundles the library from ../src.
 catalogs:
   deps:
-    '@agntn/compressions': 0.1.1
+    '@agntn/compressions': 0.2.1
     '@agntn/encodings': 0.2.2
-    '@agntn/hashes': 0.6.7
+    '@agntn/hashes': 0.8.0
     '@agntn/tools': 0.4.2
     '@modelcontextprotocol/sdk': 1.32.2
     '@modelcontextprotocol/server': 2.4.0

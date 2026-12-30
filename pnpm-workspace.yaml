@@ -27,7 +27,7 @@ catalogs:
     '@agntn/encodings': 0.2.2
     '@agntn/hashes': 0.8.0
     '@agntn/tools': 0.4.2
-    '@modelcontextprotocol/sdk': 1.32.2
+    '@modelcontextprotocol/sdk': 1.32.3
     '@modelcontextprotocol/server': 2.4.0
     '@nuxtjs/mcp-toolkit': 0.24.4
     '@vueuse/core': 14.4.0
@@ -49,12 +49,12 @@ catalogs:
     '@nuxt/content': 3.17.0
     '@nuxt/ui': 4.13.1
     '@oh-my-pi/pi-coding-agent': 18.22.2
-    '@types/node': 26.6.11
-    ai: 7.0.183
-    obuild: 0.4.45
+    '@types/node': 26.6.12
+    ai: 7.0.189
+    obuild: 0.4.46
     shiki: 4.6.0
-    tsx: 4.23.15
-    typebox: 1.4.7
+    tsx: 4.23.16
+    typebox: 1.4.12
     typescript: 6.0.3
     wrangler: 4.157.0
 

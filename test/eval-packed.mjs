@@ -25,6 +25,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { DefaultPackageManager, SettingsManager, loadSkills } from '@earendil-works/pi-coding-agent'
 import { register } from 'tsx/esm/api'
 
 if (process.platform === 'win32') {
@@ -705,7 +706,32 @@ try {
     'dist',
     'extensions',
     'package.json',
+    'skills',
   ])
+
+  const manager = new DefaultPackageManager({
+    cwd: temporaryRoot,
+    agentDir: temporaryRoot,
+    settingsManager: SettingsManager.inMemory(),
+  })
+  const resources = await manager.resolveExtensionSources([packageRoot])
+  const { skills, diagnostics } = loadSkills({
+    cwd: temporaryRoot,
+    agentDir: temporaryRoot,
+    includeDefaults: false,
+    skillPaths: resources.skills.filter((skill) => skill.enabled).map((skill) => skill.path),
+  })
+  assert.deepEqual(diagnostics, [])
+  assert.deepEqual(skills.map((skill) => skill.name).sort(), [
+    'ciphers-acrostics',
+    'ciphers-alignment',
+    'ciphers-classical',
+    'ciphers-library',
+    'ciphers-unicode',
+  ])
+  for (const skill of skills) {
+    assert.equal(skill.filePath, path.join(packageRoot, 'skills', skill.name, 'SKILL.md'))
+  }
 
   // tsx stands in for the host's loader. Its namespaced tsImport() fails on
   // node: builtins under Node 26, so the loader is registered for the two

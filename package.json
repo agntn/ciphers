@@ -15,7 +15,8 @@
     "dist",
     "extensions/omp",
     "extensions/pi",
-    "extensions/shared"
+    "extensions/shared",
+    "skills"
   ],
   "type": "module",
   "sideEffects": [
@@ -98,6 +99,9 @@
   "pi": {
     "extensions": [
       "./extensions/pi/*.ts"
+    ],
+    "skills": [
+      "./skills"
     ],
     "image": "https://ciphers.agntn.dev/image.png"
   }

@@ -7,7 +7,7 @@ compatibility: Requires the ciphers CLI or the ciphers_texts_align tool from @ag
 
 # Compare two copies
 
-Give `ciphers_texts_align` the reference as `left` and the copy as `right`. Keep both intact. Trimming leading spaces moves the offsets.
+Pass the reference first and the copy second to `ciphers align`. The `ciphers_texts_align` tool calls them `left` and `right`. Keep both intact. Trimming leading spaces moves the offsets.
 
 ## Where did the comma go?
 
@@ -16,7 +16,7 @@ ciphers align 'Wait, please' 'Wait please'
 ciphers align 'Wait, please' 'Wait please' --tokens whitespace
 ```
 
-Both words match on the first pass. The comma never got a vote. `whitespace` splits on whitespace and keeps punctuation on the words, so `Wait,` becomes `Wait`.
+Both words match on the first pass. The comma never got a vote. With `--tokens whitespace`, `Wait,` stays in one piece. It differs from `Wait` in the copy, so the second pass reports one replacement.
 
 For a spelling change, use `--tokens letters`. That skips digits too. For two ways of writing the same accent, use `--compare canonical`. An equal row with `exact: false` matched only after normalization.
 
